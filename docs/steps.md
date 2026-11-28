@@ -1003,7 +1003,7 @@ Each step: write the test, watch it fail, then make it pass.
 - [x] 4.1 Add S4a.1 to S4a.7 to `docs/acceptance-checklist.md` (desktop,
       iPhone Safari and Android Chrome).
 - [x] Commit point: Stage 4a checklist lines.
-- [ ] 4.2 Before the merge, run the phone runs carried over from Stages 2 and
+- [x] 4.2 Before the merge, run the phone runs carried over from Stages 2 and
       3 on production `97f27d0`: S2.1 to S2.4 and S3.1 to S3.3, in iPhone
       Safari and in Android Chrome, with one run log row per device and
       browser. S2.2 needs the third account. S2.4 needs a manual redeploy
