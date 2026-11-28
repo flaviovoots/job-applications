@@ -1017,4 +1017,194 @@ Each step: write the test, watch it fail, then make it pass.
       Stage 5, so give them a company that says "Test".
 - [x] 4.5 Add a decision log entry: the phone runs (4.2) and the changes
       listed at the top of this stage. Tick the steps.
-- [ ] Commit point: Stage 4a results (stays on `dev` until Stage 4b's merge).
+- [x] Commit point: Stage 4a results (stays on `dev` until Stage 4b's merge).
+
+## Stage 4b: notes
+
+Goal: on `https://jobs.<domain>`, the signed-in account adds, edits and
+deletes notes on an application; notes show newest first in local time, an
+edited note says "edited", a deleted note doesn't come back after a reload,
+and the delete confirmation works on both phones; and S4b.1 to S4b.3 pass on
+desktop, iPhone Safari and Android Chrome.
+
+Decided during the stage (recorded in the decision log at 5.4):
+`disconnectTestDb()` waits for each model's `init()` before
+`dropDatabase()`, since Mongoose creates each model's collection and indexes
+in the background on connect, and one that lands after the drop recreates the
+database (a test-only fix, `c5b8b0c`, after a `helpers.test.ts` failure in CI
+on `59e021f`; it went on `dev` before these steps); the note body checks live
+in `notesRoutes.ts` (`readNoteBody`), with `normalizeInput`'s shape and
+messages: 400 "Check the fields" with `fields.body` "Required" (missing, or
+empty after trimming), "Must be text" or "At most 2,000 characters" (counted
+after trimming), any other key "Not allowed", and a body that isn't a JSON
+object "Invalid request body"; the notes subschema keeps only `required` on
+`body`, since the note routes are the only way a note is written (2.3); the
+server sorts notes, and `NotesPanel` renders them in the order it gets them
+(3.2); Save on an unchanged edit compares the trimmed text with the stored
+body, as the server would store it (3.3); `window.confirm` is stubbed before
+each test with `vi.fn(() => true)`, and a test that cancels sets its return
+to `false` (3.1); `focus()` on the notes section also scrolls it into view,
+so there is no `scrollIntoView` (3.5); a note change bumps the application's
+`updatedAt`, so the detail page keys `QuickStatus` on the stored status and
+applied date instead, and a note change no longer resets a status picked but
+not saved (3.6); the copy is "Notes" (the section's `<h2>`), "New note" and
+"Add note", "No notes yet.", "Edit" and "Delete" on each note, "Edit note",
+"Save" and "Cancel" in the inline editor, and "edited".
+
+### Start
+
+- [x] 0.1 Tick Stage 4a's last commit point and write these steps.
+- [ ] Commit point: Stage 4b steps.
+
+### Shared
+
+- [ ] 1.1 Type `shared/api.ts`: `Note` (`{ id, body, createdAt, editedAt? }`,
+      with ISO strings) and `notes: Note[]` in `ApplicationDetail` (its
+      "Notes join in Stage 4b" comment goes). In
+      `client/src/test/responses.ts`, `buildDetail()` gains `notes: []`, and
+      `buildNote(overrides)` gives `{ id: "note-1", body: "Called the
+      recruiter", createdAt: "2026-11-01T12:00:00.000Z" }`. Run
+      `pnpm typecheck`.
+
+### Server
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 2.1 `applications.test.ts`: the expected `ApplicationDetail` key set
+      gains `notes`, and a new application has `notes: []`. This brings in
+      the notes subschema in `model.ts` (`body` a required string, `editedAt`
+      and `deletedAt` dates, `timestamps: true`, and the default `_id`) and
+      the notes part of the `toJSON` transform: it leaves out notes with
+      `deletedAt` set, sorts the rest by `createdAt`, newest first, and maps
+      each to `{ id, body, createdAt }`, plus `editedAt` once it is set.
+- [ ] 2.2 `server/test/notes.test.ts` (signed in as Alice, with one
+      application created before each test), with
+      `vi.useFakeTimers({ toFake: ["Date"] })` and `vi.setSystemTime()`:
+      `POST /api/applications/:id/notes` with `{ body: "  Called  " }` gives
+      201 with exactly the `Note` keys (`id`, `body`, `createdAt`; no
+      `editedAt`), the body trimmed and `createdAt` the faked time; two notes
+      added at different faked times come back newest first in
+      `GET /api/applications/:id`; an application id that matches nothing
+      and a malformed one each give 404. This brings in
+      `addNote(userId, id, body)` in `repo.ts` (`findOneAndUpdate` on
+      `active(userId)` plus `_id`, with `$push` of `{ _id, body }` and a new
+      `ObjectId`, and `returnDocument: "after"`; the subschema's timestamps
+      fill in `createdAt` and `updatedAt`), which returns the note with that
+      id from `doc.toJSON()`, or `null` when nothing matched; and
+      `notesRouter()` in `server/src/applications/notesRoutes.ts`
+      (`Router({ mergeParams: true })`) with `POST /`, mounted by
+      `createApp` on `/api/applications/:id/notes` after `requireAuth`.
+- [ ] 2.3 `notes.test.ts`, the body checks. Each of these gives 400
+      `{ error: "Check the fields", fields, requestId }` and adds no note:
+      2,001 characters (`fields.body` "At most 2,000 characters");
+      `{ body: 5 }` ("Must be text"); `{ body: "   " }` and `{}`
+      ("Required"); `{ body: "x", extra: "y" }` (`fields.extra` "Not
+      allowed"). A JSON array gives 400 "Invalid request body". 2,000
+      characters with spaces around them is accepted. This brings in
+      `readNoteBody(body)` in `notesRoutes.ts`, with `MESSAGES` and
+      `LIMITS.note`; PATCH uses it too.
+- [ ] 2.4 `notes.test.ts`: `PATCH /api/applications/:id/notes/:noteId` with
+      `{ body }` gives 200 with exactly the `Note` keys, the new trimmed body
+      and `editedAt` the faked time, and the detail shows the same; a bad body
+      gives 2.3's 400; a note id that matches nothing, a malformed note id,
+      and the id of a note on another of Alice's applications each give 404.
+      This brings in `editNote(userId, id, noteId, body)` (the filter adds
+      `notes: { $elemMatch: { _id: noteId, deletedAt: null } }`, and the
+      update `$set`s `notes.$.body` and `notes.$.editedAt`) and
+      `PATCH /:noteId`.
+- [ ] 2.5 `notes.test.ts`: `DELETE /api/applications/:id/notes/:noteId`
+      gives 204; after it, the detail leaves the note out, and the document
+      read through the model still holds it, with `deletedAt` set; a second
+      DELETE gives 404, and so do a PATCH of the deleted note and a malformed
+      note id. This brings in `deleteNote(userId, id, noteId)` (`updateOne`
+      with 2.4's filter, `$set` of `notes.$.deletedAt`; it returns whether
+      `matchedCount` is 1) and `DELETE /:noteId`.
+- [ ] 2.6 `notes.test.ts`: with the application in Trash
+      (`DELETE /api/applications/:id`), POST, PATCH and DELETE on its notes
+      each give 404; after `deletedAt` is cleared through the model, the
+      detail shows its notes unchanged. `active()` already covers this, so
+      the test passes at once.
+- [ ] 2.7 `crossUser.test.ts`: Bob gets 404 on Alice's POST, PATCH and
+      DELETE note routes, and her notes are unchanged after them.
+- [ ] Commit point: note routes.
+
+### Client
+
+- [ ] 3.1 Type `client/src/test/setup.ts`: before each test, set
+      `window.confirm` to `vi.fn(() => true)`, since jsdom doesn't implement
+      it.
+- [ ] 3.2 `client/src/components/NotesPanel.test.tsx`, then `NotesPanel.tsx`:
+      `NotesPanel({ applicationId, notes }: { applicationId: string; notes:
+      Note[] })`, rendered with `renderWithProviders`. A "New note" textarea
+      with a `CharCounter` (`draft.length` against `LIMITS.note`) and an "Add
+      note" button, then a `<ul>` of the notes in the order given, each with
+      its body (`whitespace-pre-wrap wrap-anywhere`), `formatTime(createdAt)`,
+      "edited" when `editedAt` is set, and "Edit" and "Delete" buttons; with
+      no notes, "No notes yet.". Cases: two notes render in the given order,
+      and only the edited one says "edited"; Add posts `{ body }` to
+      `/api/applications/:id/notes`, then clears the textarea and invalidates
+      `['application', id]` and `['applications']`; a 400 shows `fields.body`
+      under the textarea (`aria-describedby`) and keeps the text; any other
+      error shows next to Add; Add is disabled while the POST is pending.
+- [ ] 3.3 `NotesPanel.test.tsx`, then `NotesPanel.tsx`, inline edit: Edit
+      swaps the note's text for an "Edit note" textarea holding its body,
+      with a `CharCounter`, "Save" and "Cancel". Save sends
+      `PATCH /api/applications/:id/notes/:noteId` with `{ body }`, then closes
+      the editor, with 3.2's invalidations; Save with text whose trimmed value
+      equals the stored body sends nothing and closes; Cancel closes with no
+      request; a 400 shows its message under the textarea and keeps the text.
+- [ ] 3.4 `NotesPanel.test.tsx`, then `NotesPanel.tsx`: Delete asks
+      `confirm("Delete this note? It disappears from the app.")`. A cancelled
+      confirm sends no request; a confirmed one sends
+      `DELETE /api/applications/:id/notes/:noteId`, with 3.2's invalidations.
+      Delete is disabled while pending, and a failure shows its message next
+      to it.
+- [ ] Commit point: notes panel.
+- [ ] 3.5 `DetailPage.test.tsx`, then `DetailPage.tsx`: between
+      `QuickStatus` and `Timeline`, a
+      `<section id="notes" tabIndex={-1} aria-labelledby="notes-heading">`
+      with an `<h2 id="notes-heading">` "Notes" and `NotesPanel`. When
+      `useLocation().hash` is `#notes`, an effect in `Detail` (which renders
+      only once the data has loaded) focuses the section. Cases: at
+      `/applications/app-1#notes`, the section has focus once the detail
+      shows; without the hash, it doesn't.
+- [ ] 3.6 `DetailPage.test.tsx`, then `DetailPage.tsx`: `QuickStatus` is
+      keyed on `` `${status}|${appliedDate}` `` instead of `updatedAt` (its
+      comment in `QuickStatus.tsx` changes to match). Case: choose
+      Interviewing in the quick status control, then add a note; the
+      detail's refetch answers with the note and a new `updatedAt`, and the
+      select still shows Interviewing.
+- [ ] Commit point: notes on the detail page.
+
+### Local check
+
+- [ ] 4.1 Run `pnpm check`.
+- [ ] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+      `http://localhost:5173`, on one application: add two notes (the newer
+      one first, with local times), one of them on two lines (the line break
+      stays); edit one (it says "edited"); open Edit and Save with no change
+      (no PATCH in DevTools' Network tab); Delete and cancel (the note stays),
+      then Delete and confirm (it goes, and stays gone after a reload); paste
+      2,001 characters (the counter turns red, and Add shows "At most 2,000
+      characters" under the textarea); choose a status in the quick status
+      control without saving, then add a note (the choice stays); open
+      `/applications/<id>#notes` (the page scrolls to the notes section, which
+      has focus). In DevTools' responsive mode at 360 px, the notes have no
+      sideways scrolling.
+- [ ] 4.3 Push `dev` and check that CI passes.
+
+### Deploy
+
+- [ ] 5.1 Add S4b.1 to S4b.3 to `docs/acceptance-checklist.md` (desktop,
+      iPhone Safari and Android Chrome).
+- [ ] Commit point: Stage 4b checklist lines.
+- [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4a's
+      results and `c5b8b0c`). Check that `/healthz` shows `main`'s SHA. No
+      new environment variables.
+- [ ] 5.3 Run S4b.1 to S4b.3 on desktop, iPhone Safari and Android Chrome,
+      with one run log row per device and browser, on an application whose
+      company says "Test". S4b.3 is the check, named in the design, that
+      `window.confirm()` works on both phones.
+- [ ] 5.4 Add a decision log entry: the phone confirm check (5.3) and the
+      changes listed at the top of this stage. Tick the steps.
+- [ ] Commit point: Stage 4b results (stays on `dev` until Stage 5's merge).
