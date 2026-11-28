@@ -1009,12 +1009,12 @@ Each step: write the test, watch it fail, then make it pass.
       browser. S2.2 needs the third account. S2.4 needs a manual redeploy
       from Render ("Deploy latest commit", which redeploys `97f27d0`). A
       failure is fixed on `dev` before the merge.
-- [ ] 4.3 Merge `dev` into `main` and push. Check that `/healthz` shows
+- [x] 4.3 Merge `dev` into `main` and push. Check that `/healthz` shows
       `main`'s SHA. No new environment variables.
-- [ ] 4.4 Run S4a.1 to S4a.7 on desktop, iPhone Safari and Android Chrome,
+- [x] 4.4 Run S4a.1 to S4a.7 on desktop, iPhone Safari and Android Chrome,
       with one run log row per device and browser. S4a.6 uses the second
       account. The applications the runs add stay in `jobs_prod` until
       Stage 5, so give them a company that says "Test".
-- [ ] 4.5 Add a decision log entry: the phone runs (4.2) and the changes
+- [x] 4.5 Add a decision log entry: the phone runs (4.2) and the changes
       listed at the top of this stage. Tick the steps.
 - [ ] Commit point: Stage 4a results (stays on `dev` until Stage 4b's merge).

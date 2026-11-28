@@ -4,6 +4,81 @@ Decisions made after the
 [design](designs/job_applications_tracker_design.md), newest first. Where an
 entry differs from the design, the entry wins.
 
+## 2026-11-28: Stage 4a results and changes to the design
+
+Results of the phone runs carried over from Stages 2 and 3, Stage 4a's
+production run, and changes to the Stage 4a table in "Detailed Implementation
+Plan", made during the stage.
+
+### Carried-over phone runs
+
+- Before the merge, S2.1 to S2.4 and S3.1 to S3.3 passed on production
+  `97f27d0` in Safari 16.0 on an iPhone 14 Pro and in Chrome
+  158.0.8127.92 on a Pixel 9 Pro XL (Android 17). This closes the iPhone
+  Safari and Android Chrome runs deferred from Stages 2 and 3.
+- S2.2 used the third account. For S2.4, one Render "Deploy latest commit"
+  (which redeployed `97f27d0`) covered both phones, and both stayed signed in.
+
+### Production run
+
+- The design's Stage 4a has no manual setup and no new environment
+  variables. The merge deployed `fdee207`, and `/healthz` showed it.
+- S4a.1 to S4a.7 passed on the desktop in Brave, and on the same iPhone
+  Safari and Android Chrome. The applications S4a.4 adds stay in
+  `jobs_prod`, with "Test" in the company, until Delete forever arrives in
+  Stage 5.
+
+### Acceptance checklist
+
+The S4a lines differ from the design's wording in four places:
+
+- S4a.1 taps the row on its role, not its company, so it checks that the
+  company cell's link is stretched over the whole row.
+- S4a.2 turns the phone sideways before checking the list, since the list
+  hides Location below 640 px.
+- S4a.4 and S4a.5 use a company that says "Test".
+- S4a.6 first copies the URL of one of the author's applications, then signs
+  in with the second account and opens it.
+
+### Changes to the Stage 4a table
+
+- The applied date rule also runs in the create form, since the form's
+  status select has one change handler for both modes.
+- The detail page shows every field, with "Not set" for an empty one.
+- `formatTime(iso)` gives `Nov 14, 2026, 11:30 PM` (`en-US`,
+  `dateStyle: "medium"`, `timeStyle: "short"`, in the browser's zone).
+- The quick status control's Save is enabled only when the status or the
+  date differs from the stored one, and its PATCH holds only what changed.
+- A PATCH of `{}` gives 200 with the document unchanged, a test the design
+  doesn't list.
+- After a PATCH, the client invalidates `['applications']` and
+  `['application', id]`. After Move to Trash, it removes
+  `['application', id]` and invalidates `['applications']`. `['trash']`
+  joins in Stage 5, the first stage that has it.
+- The edit form shows a load failure other than a 404 with its message and
+  "Try again", as the detail page does. Its change check compares against
+  the values the form opened with, so a refetch while editing never adds an
+  untouched field to the PATCH.
+- The copy is "Edit application" (the edit form's `<h1>`), "Edit" and "Move
+  to Trash" (the detail page's actions), "Save status" (the quick status
+  control) and "Timeline" (its `<h2>`).
+- Both `health.test.ts` cases wait for the session store's `expires_1` TTL
+  index before they disconnect. connect-mongo builds that index in the
+  background, and a disconnect that cuts it off leaves an unhandled
+  rejection, which Vitest reports as an error. This is a test-only fix: the
+  degraded case came first, then the db up case after the same failure in
+  CI on `2062e47`. The other test files disconnect in `afterAll`, after the
+  index is built.
+
+### Known gaps
+
+No change is planned for these:
+
+- After a quick status save, Save is enabled for a moment, until the
+  refetch lands.
+- After an edit save, the detail page shows the old values for a moment,
+  until the refetch lands.
+
 ## 2026-11-26: Stage 3 results and changes to the design
 
 Results of Stage 3's production run, and changes to the Stage 3 table in
