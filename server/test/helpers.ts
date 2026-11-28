@@ -40,6 +40,11 @@ export async function connectTestDb(): Promise<string> {
 }
 
 export async function disconnectTestDb(): Promise<void> {
+  // Mongoose creates each model's collection and indexes in the background
+  // on connect; one that lands after the drop recreates the database.
+  await Promise.all(
+    Object.values(mongoose.connection.models).map((model) => model.init()),
+  );
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
 }
