@@ -18,8 +18,9 @@ type StatusChange = Partial<Pick<ApplicationInput, "status" | "appliedDate">>;
 const controlClass = "rounded border border-gray-300 px-2 py-1";
 
 // The detail page's status select and applied date, saved on their own. The
-// page renders it with key={application.updatedAt}, so a saved change resets
-// this state from the new data.
+// page keys it on the stored status and applied date, so a saved change
+// resets this state from the new data, and a note change (which also bumps
+// updatedAt) leaves a choice not yet saved alone.
 export default function QuickStatus({
   application,
 }: {

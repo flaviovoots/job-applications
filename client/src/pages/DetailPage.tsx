@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { ApplicationDetail } from "../../../shared/api.js";
 import { STATUS_LABELS, WORK_MODE_LABELS } from "../../../shared/fields.js";
 import { ApiError, apiFetch } from "../api";
+import NotesPanel from "../components/NotesPanel";
 import QuickStatus from "../components/QuickStatus";
 import Timeline from "../components/Timeline";
 import { displayDay } from "../lib/dates";
@@ -33,6 +34,15 @@ function Detail({ application }: { application: ApplicationDetail }) {
   const { id, appliedDate, jobUrl, workMode } = application;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const notesRef = useRef<HTMLElement>(null);
+
+  // At #notes, the notes section takes focus, which also scrolls it into
+  // view. React Router doesn't act on a hash, and Detail renders only once
+  // the data has loaded, so the section exists when this runs.
+  useEffect(() => {
+    if (hash === "#notes") notesRef.current?.focus();
+  }, [hash]);
 
   // No confirmation: Trash keeps it until Delete forever (Stage 5).
   const trash = useMutation({
@@ -93,7 +103,22 @@ function Detail({ application }: { application: ApplicationDetail }) {
           className="whitespace-pre-wrap"
         />
       </dl>
-      <QuickStatus key={application.updatedAt} application={application} />
+      <QuickStatus
+        key={`${application.status}|${appliedDate}`}
+        application={application}
+      />
+      <section
+        id="notes"
+        ref={notesRef}
+        tabIndex={-1}
+        aria-labelledby="notes-heading"
+        className="flex flex-col gap-2"
+      >
+        <h2 id="notes-heading" className="text-lg font-semibold">
+          Notes
+        </h2>
+        <NotesPanel applicationId={id} notes={application.notes} />
+      </section>
       <Timeline history={application.statusHistory} />
       <div className="flex flex-wrap items-center gap-4">
         <Link to={`/applications/${id}/edit`} className="underline">

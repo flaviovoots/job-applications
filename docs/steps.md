@@ -1161,8 +1161,8 @@ Each step: write the test, watch it fail, then make it pass.
       `DELETE /api/applications/:id/notes/:noteId`, with 3.2's invalidations.
       Delete is disabled while pending, and a failure shows its message next
       to it.
-- [ ] Commit point: notes panel.
-- [ ] 3.5 `DetailPage.test.tsx`, then `DetailPage.tsx`: between
+- [x] Commit point: notes panel.
+- [x] 3.5 `DetailPage.test.tsx`, then `DetailPage.tsx`: between
       `QuickStatus` and `Timeline`, a
       `<section id="notes" tabIndex={-1} aria-labelledby="notes-heading">`
       with an `<h2 id="notes-heading">` "Notes" and `NotesPanel`. When
@@ -1170,7 +1170,7 @@ Each step: write the test, watch it fail, then make it pass.
       only once the data has loaded) focuses the section. Cases: at
       `/applications/app-1#notes`, the section has focus once the detail
       shows; without the hash, it doesn't.
-- [ ] 3.6 `DetailPage.test.tsx`, then `DetailPage.tsx`: `QuickStatus` is
+- [x] 3.6 `DetailPage.test.tsx`, then `DetailPage.tsx`: `QuickStatus` is
       keyed on `` `${status}|${appliedDate}` `` instead of `updatedAt` (its
       comment in `QuickStatus.tsx` changes to match). Case: choose
       Interviewing in the quick status control, then add a note; the

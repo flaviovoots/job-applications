@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { queryClient } from "../queryClient";
 import { renderWithProviders } from "../test/render";
-import { buildDetail, jsonResponse } from "../test/responses";
+import { buildDetail, buildNote, jsonResponse } from "../test/responses";
 
 const email = "alice@example.com";
 
@@ -39,19 +39,30 @@ function trashButton() {
 
 // GET /api/me answers 200, then the detail's answer. Each test queues the
 // answers after those.
-async function renderDetail(detail: Response) {
+async function renderDetail(detail: Response, url = "/applications/app-1") {
   const fetchSpy = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(jsonResponse(200, { email }))
     .mockResolvedValueOnce(detail);
-  renderWithProviders(<App />, { url: "/applications/app-1" });
+  renderWithProviders(<App />, { url });
   return fetchSpy;
 }
 
-async function renderLoaded() {
-  const fetchSpy = await renderDetail(jsonResponse(200, application));
+async function renderLoaded(url?: string) {
+  const fetchSpy = await renderDetail(jsonResponse(200, application), url);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
   return fetchSpy;
+}
+
+function notesSection() {
+  return screen.getByRole("region", { name: "Notes" });
+}
+
+// True when a comes before b in the page.
+function isBefore(a: Node, b: Node) {
+  return Boolean(
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 }
 
 afterEach(() => {
@@ -102,6 +113,72 @@ describe("DetailPage", () => {
       screen.getByRole("link", { name: "Edit" }).getAttribute("href"),
     ).toBe("/applications/app-1/edit");
     expect(trashButton()).toHaveProperty("disabled", false);
+  });
+
+  it("shows the notes section, headed Notes, between the quick status and the timeline", async () => {
+    await renderDetail(
+      jsonResponse(200, {
+        ...application,
+        notes: [buildNote({ body: "Called the recruiter" })],
+      }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Acme" });
+
+    const section = notesSection();
+    expect(section.id).toBe("notes");
+    expect(
+      within(section).getByRole("heading", { level: 2, name: "Notes" }),
+    ).toBeTruthy();
+    expect(within(section).getByLabelText("New note")).toBeTruthy();
+    expect(within(section).getByText("Called the recruiter")).toBeTruthy();
+    expect(
+      isBefore(screen.getByRole("button", { name: "Save status" }), section),
+    ).toBe(true);
+    expect(
+      isBefore(
+        section,
+        screen.getByRole("heading", { level: 2, name: "Timeline" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("focuses the notes section at #notes once the detail shows", async () => {
+    await renderLoaded("/applications/app-1#notes");
+
+    expect(document.activeElement).toBe(notesSection());
+  });
+
+  it("leaves the focus alone without the hash", async () => {
+    await renderLoaded();
+
+    expect(document.activeElement).not.toBe(notesSection());
+  });
+
+  // A note change bumps updatedAt, so a QuickStatus keyed on it would reset.
+  it("keeps a status chosen but not saved when a note is added", async () => {
+    const fetchSpy = await renderLoaded();
+    fetchSpy
+      .mockResolvedValueOnce(jsonResponse(201, buildNote()))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          ...application,
+          notes: [buildNote()],
+          updatedAt: "2026-11-20T15:00:00.000Z",
+        }),
+      );
+    const status = screen.getByLabelText("Status") as HTMLSelectElement;
+    fireEvent.change(status, { target: { value: "interviewing" } });
+    fireEvent.change(screen.getByLabelText("New note"), {
+      target: { value: "Called the recruiter" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    await screen.findByText("Called the recruiter", { selector: "p" });
+    expect(fetchSpy.mock.calls[3][0]).toBe("/api/applications/app-1");
+    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(
+      "interviewing",
+    );
   });
 
   it("shows Not found on a 404", async () => {
