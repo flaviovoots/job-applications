@@ -64,3 +64,37 @@ describe("another account's applications", () => {
     expect(after.body).toEqual(created.body);
   });
 });
+
+describe("another account's notes", () => {
+  type Urls = { appUrl: string; noteUrl: string };
+
+  it.each([
+    [
+      "POST",
+      ({ appUrl }: Urls) => bob.post(`${appUrl}/notes`).send({ body: "Bob's" }),
+    ],
+    [
+      "PATCH",
+      ({ noteUrl }: Urls) => bob.patch(noteUrl).send({ body: "Changed" }),
+    ],
+    ["DELETE", ({ noteUrl }: Urls) => bob.delete(noteUrl)],
+  ])("gives Bob 404 on %s of Alice's notes", async (_method, send) => {
+    const created = await alice.post("/api/applications").send(buildInput());
+    const appUrl = `/api/applications/${created.body.id}`;
+    const note = await alice.post(`${appUrl}/notes`).send({ body: "Called" });
+    expect(note.status).toBe(201);
+
+    const res = await send({
+      appUrl,
+      noteUrl: `${appUrl}/notes/${note.body.id}`,
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: "Not found",
+      requestId: expect.any(String),
+    });
+    const after = await alice.get(appUrl);
+    expect(after.body.notes).toEqual([note.body]);
+  });
+});

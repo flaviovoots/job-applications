@@ -1,6 +1,7 @@
 import type {
   ApplicationDetail,
   ApplicationSummary,
+  Note,
 } from "../../../shared/api.js";
 
 // A JSON answer with the Content-Type the server sends, for tests that mock
@@ -33,8 +34,8 @@ export function buildSummary(
 }
 
 // An application as GET /api/applications/:id sends it: a list row's fields,
-// a one-entry history, and every optional field null unless overrides say
-// otherwise.
+// a one-entry history, no notes, and every optional field null unless
+// overrides say otherwise.
 export function buildDetail(
   overrides: Partial<ApplicationDetail> = {},
 ): ApplicationDetail {
@@ -44,8 +45,19 @@ export function buildDetail(
     jobDescription: null,
     coverLetter: null,
     statusHistory: [{ status: "saved", changedAt: "2026-11-01T12:00:00.000Z" }],
+    notes: [],
     deletedAt: null,
     updatedAt: "2026-11-01T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+// A note as the API sends it, never edited unless overrides say otherwise.
+export function buildNote(overrides: Partial<Note> = {}): Note {
+  return {
+    id: "note-1",
+    body: "Called the recruiter",
+    createdAt: "2026-11-01T12:00:00.000Z",
     ...overrides,
   };
 }

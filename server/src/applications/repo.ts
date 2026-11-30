@@ -1,8 +1,9 @@
 // The only module that calls the Application model. Every function takes
 // userId first and filters with active() (trashed() comes in Stage 5).
+import mongoose from "mongoose";
 import type { Status } from "../../../shared/fields.js";
 import type { NormalizedInput } from "./input.js";
-import { Application } from "./model.js";
+import { Application, type NoteJson } from "./model.js";
 
 export function active(userId: string) {
   return { userId, deletedAt: null };
@@ -62,4 +63,62 @@ export function create(userId: string, input: NormalizedInput) {
   // doc.status already holds the schema default when input has none.
   doc.statusHistory.push({ status: doc.status, changedAt: new Date() });
   return doc.save();
+}
+
+// The note as the API sends it, picked by id from the transformed document
+// (Mongoose's types don't know about the toJSON transform). The query takes
+// a note id in any hex case, and note.id is lower case.
+function pickNote(
+  doc: InstanceType<typeof Application>,
+  noteId: string | mongoose.Types.ObjectId,
+): NoteJson | null {
+  const { notes } = doc.toJSON() as unknown as { notes: NoteJson[] };
+  const wanted = String(noteId).toLowerCase();
+  return notes.find((note) => note.id === wanted) ?? null;
+}
+
+// The note's subschema timestamps fill in createdAt and updatedAt. Null when
+// no active application matched.
+export async function addNote(userId: string, id: string, body: string) {
+  const noteId = new mongoose.Types.ObjectId();
+  const doc = await Application.findOneAndUpdate(
+    { ...active(userId), _id: id },
+    { $push: { notes: { _id: noteId, body } } },
+    { returnDocument: "after" },
+  );
+  return doc === null ? null : pickNote(doc, noteId);
+}
+
+// An active application holding a note that isn't deleted; in the update,
+// notes.$ is that note. A malformed noteId throws a CastError (404).
+function liveNote(userId: string, id: string, noteId: string) {
+  return {
+    ...active(userId),
+    _id: id,
+    notes: { $elemMatch: { _id: noteId, deletedAt: null } },
+  };
+}
+
+// Null when no live note matched.
+export async function editNote(
+  userId: string,
+  id: string,
+  noteId: string,
+  body: string,
+) {
+  const doc = await Application.findOneAndUpdate(
+    liveNote(userId, id, noteId),
+    { $set: { "notes.$.body": body, "notes.$.editedAt": new Date() } },
+    { returnDocument: "after" },
+  );
+  return doc === null ? null : pickNote(doc, noteId);
+}
+
+// Soft delete: the note keeps its body and gets deletedAt, so toJSON leaves
+// it out. False when no live note matched.
+export async function deleteNote(userId: string, id: string, noteId: string) {
+  const result = await Application.updateOne(liveNote(userId, id, noteId), {
+    $set: { "notes.$.deletedAt": new Date() },
+  });
+  return result.matchedCount === 1;
 }

@@ -1038,8 +1038,10 @@ messages: 400 "Check the fields" with `fields.body` "Required" (missing, or
 empty after trimming), "Must be text" or "At most 2,000 characters" (counted
 after trimming), any other key "Not allowed", and a body that isn't a JSON
 object "Invalid request body"; the notes subschema keeps only `required` on
-`body`, since the note routes are the only way a note is written (2.3); the
-server sorts notes, and `NotesPanel` renders them in the order it gets them
+`body`, since the note routes are the only way a note is written (2.3); a
+note id in upper-case hex is accepted, since the query casts any hex case,
+and `pickNote` compares it in lower case (an upper-case id had saved the edit
+and then answered 404) (2.4); the server sorts notes, and `NotesPanel` renders them in the order it gets them
 (3.2); Save on an unchanged edit compares the trimmed text with the stored
 body, as the server would store it (3.3); `window.confirm` is stubbed before
 each test with `vi.fn(() => true)`, and a test that cancels sets its return
@@ -1054,11 +1056,11 @@ not saved (3.6); the copy is "Notes" (the section's `<h2>`), "New note" and
 ### Start
 
 - [x] 0.1 Tick Stage 4a's last commit point and write these steps.
-- [ ] Commit point: Stage 4b steps.
+- [x] Commit point: Stage 4b steps.
 
 ### Shared
 
-- [ ] 1.1 Type `shared/api.ts`: `Note` (`{ id, body, createdAt, editedAt? }`,
+- [x] 1.1 Type `shared/api.ts`: `Note` (`{ id, body, createdAt, editedAt? }`,
       with ISO strings) and `notes: Note[]` in `ApplicationDetail` (its
       "Notes join in Stage 4b" comment goes). In
       `client/src/test/responses.ts`, `buildDetail()` gains `notes: []`, and
@@ -1070,14 +1072,14 @@ not saved (3.6); the copy is "Notes" (the section's `<h2>`), "New note" and
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 2.1 `applications.test.ts`: the expected `ApplicationDetail` key set
+- [x] 2.1 `applications.test.ts`: the expected `ApplicationDetail` key set
       gains `notes`, and a new application has `notes: []`. This brings in
       the notes subschema in `model.ts` (`body` a required string, `editedAt`
       and `deletedAt` dates, `timestamps: true`, and the default `_id`) and
       the notes part of the `toJSON` transform: it leaves out notes with
       `deletedAt` set, sorts the rest by `createdAt`, newest first, and maps
       each to `{ id, body, createdAt }`, plus `editedAt` once it is set.
-- [ ] 2.2 `server/test/notes.test.ts` (signed in as Alice, with one
+- [x] 2.2 `server/test/notes.test.ts` (signed in as Alice, with one
       application created before each test), with
       `vi.useFakeTimers({ toFake: ["Date"] })` and `vi.setSystemTime()`:
       `POST /api/applications/:id/notes` with `{ body: "  Called  " }` gives
@@ -1094,7 +1096,7 @@ Each step: write the test, watch it fail, then make it pass.
       `notesRouter()` in `server/src/applications/notesRoutes.ts`
       (`Router({ mergeParams: true })`) with `POST /`, mounted by
       `createApp` on `/api/applications/:id/notes` after `requireAuth`.
-- [ ] 2.3 `notes.test.ts`, the body checks. Each of these gives 400
+- [x] 2.3 `notes.test.ts`, the body checks. Each of these gives 400
       `{ error: "Check the fields", fields, requestId }` and adds no note:
       2,001 characters (`fields.body` "At most 2,000 characters");
       `{ body: 5 }` ("Must be text"); `{ body: "   " }` and `{}`
@@ -1103,7 +1105,7 @@ Each step: write the test, watch it fail, then make it pass.
       characters with spaces around them is accepted. This brings in
       `readNoteBody(body)` in `notesRoutes.ts`, with `MESSAGES` and
       `LIMITS.note`; PATCH uses it too.
-- [ ] 2.4 `notes.test.ts`: `PATCH /api/applications/:id/notes/:noteId` with
+- [x] 2.4 `notes.test.ts`: `PATCH /api/applications/:id/notes/:noteId` with
       `{ body }` gives 200 with exactly the `Note` keys, the new trimmed body
       and `editedAt` the faked time, and the detail shows the same; a bad body
       gives 2.3's 400; a note id that matches nothing, a malformed note id,
@@ -1112,19 +1114,19 @@ Each step: write the test, watch it fail, then make it pass.
       `notes: { $elemMatch: { _id: noteId, deletedAt: null } }`, and the
       update `$set`s `notes.$.body` and `notes.$.editedAt`) and
       `PATCH /:noteId`.
-- [ ] 2.5 `notes.test.ts`: `DELETE /api/applications/:id/notes/:noteId`
+- [x] 2.5 `notes.test.ts`: `DELETE /api/applications/:id/notes/:noteId`
       gives 204; after it, the detail leaves the note out, and the document
       read through the model still holds it, with `deletedAt` set; a second
       DELETE gives 404, and so do a PATCH of the deleted note and a malformed
       note id. This brings in `deleteNote(userId, id, noteId)` (`updateOne`
       with 2.4's filter, `$set` of `notes.$.deletedAt`; it returns whether
       `matchedCount` is 1) and `DELETE /:noteId`.
-- [ ] 2.6 `notes.test.ts`: with the application in Trash
+- [x] 2.6 `notes.test.ts`: with the application in Trash
       (`DELETE /api/applications/:id`), POST, PATCH and DELETE on its notes
       each give 404; after `deletedAt` is cleared through the model, the
       detail shows its notes unchanged. `active()` already covers this, so
       the test passes at once.
-- [ ] 2.7 `crossUser.test.ts`: Bob gets 404 on Alice's POST, PATCH and
+- [x] 2.7 `crossUser.test.ts`: Bob gets 404 on Alice's POST, PATCH and
       DELETE note routes, and her notes are unchanged after them.
 - [ ] Commit point: note routes.
 

@@ -37,6 +37,41 @@ const statusHistorySchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Written only through the note routes, which check the body first, so body
+// keeps only required. A deleted note keeps its body and gets deletedAt.
+const noteSchema = new mongoose.Schema(
+  {
+    body: { type: String, required: true },
+    editedAt: { type: Date },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+
+interface StoredNote {
+  _id: mongoose.Types.ObjectId;
+  body: string;
+  createdAt: Date;
+  editedAt?: Date;
+  deletedAt?: Date;
+}
+
+// The API's Note list: no deleted notes, newest first, and editedAt only once
+// it is set.
+function toNotes(notes: StoredNote[]) {
+  return notes
+    .filter((note) => !note.deletedAt)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map(({ _id, body, createdAt, editedAt }) => ({
+      id: String(_id),
+      body,
+      createdAt,
+      ...(editedAt ? { editedAt } : {}),
+    }));
+}
+
+export type NoteJson = ReturnType<typeof toNotes>[number];
+
 const applicationSchema = new mongoose.Schema(
   {
     userId: { type: String, required: true },
@@ -67,6 +102,7 @@ const applicationSchema = new mongoose.Schema(
     jobDescription: optionalText(LIMITS.jobDescription),
     coverLetter: optionalText(LIMITS.coverLetter),
     statusHistory: { type: [statusHistorySchema], required: true },
+    notes: [noteSchema],
     deletedAt: { type: Date, default: null },
   },
   {
@@ -79,6 +115,10 @@ const applicationSchema = new mongoose.Schema(
         delete ret.userId;
         ret.appliedDate =
           ret.appliedDate instanceof Date ? formatDay(ret.appliedDate) : null;
+        // A list row's projection leaves notes out.
+        if (Array.isArray(ret.notes)) {
+          ret.notes = toNotes(ret.notes as StoredNote[]);
+        }
         return ret;
       },
     },

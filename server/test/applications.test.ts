@@ -52,6 +52,7 @@ const DETAIL_KEYS = [
   "jobDescription",
   "coverLetter",
   "statusHistory",
+  "notes",
   "deletedAt",
   "updatedAt",
 ].sort();
@@ -80,6 +81,7 @@ describe("POST /api/applications", () => {
       role: "Engineer",
       status: "saved",
       statusHistory: [{ status: "saved", changedAt: isoDate }],
+      notes: [],
       appliedDate: null,
       deletedAt: null,
     });

@@ -7,6 +7,14 @@ export interface StatusHistoryEntry {
   changedAt: string;
 }
 
+// editedAt is there once the body has been edited.
+export interface Note {
+  id: string;
+  body: string;
+  createdAt: string;
+  editedAt?: string;
+}
+
 // The eleven fields the client may write. appliedDate is YYYY-MM-DD.
 export interface ApplicationInput {
   company: string;
@@ -35,12 +43,13 @@ export interface ApplicationSummary {
   createdAt: string;
 }
 
-// Notes join in Stage 4b.
+// notes leaves out deleted notes and comes newest first.
 export interface ApplicationDetail extends ApplicationSummary {
   jobUrl: string | null;
   jobDescription: string | null;
   coverLetter: string | null;
   statusHistory: StatusHistoryEntry[];
+  notes: Note[];
   deletedAt: string | null;
   updatedAt: string;
 }
