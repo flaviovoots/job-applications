@@ -1128,14 +1128,14 @@ Each step: write the test, watch it fail, then make it pass.
       the test passes at once.
 - [x] 2.7 `crossUser.test.ts`: Bob gets 404 on Alice's POST, PATCH and
       DELETE note routes, and her notes are unchanged after them.
-- [ ] Commit point: note routes.
+- [x] Commit point: note routes.
 
 ### Client
 
-- [ ] 3.1 Type `client/src/test/setup.ts`: before each test, set
+- [x] 3.1 Type `client/src/test/setup.ts`: before each test, set
       `window.confirm` to `vi.fn(() => true)`, since jsdom doesn't implement
       it.
-- [ ] 3.2 `client/src/components/NotesPanel.test.tsx`, then `NotesPanel.tsx`:
+- [x] 3.2 `client/src/components/NotesPanel.test.tsx`, then `NotesPanel.tsx`:
       `NotesPanel({ applicationId, notes }: { applicationId: string; notes:
       Note[] })`, rendered with `renderWithProviders`. A "New note" textarea
       with a `CharCounter` (`draft.length` against `LIMITS.note`) and an "Add
@@ -1148,14 +1148,14 @@ Each step: write the test, watch it fail, then make it pass.
       `['application', id]` and `['applications']`; a 400 shows `fields.body`
       under the textarea (`aria-describedby`) and keeps the text; any other
       error shows next to Add; Add is disabled while the POST is pending.
-- [ ] 3.3 `NotesPanel.test.tsx`, then `NotesPanel.tsx`, inline edit: Edit
+- [x] 3.3 `NotesPanel.test.tsx`, then `NotesPanel.tsx`, inline edit: Edit
       swaps the note's text for an "Edit note" textarea holding its body,
       with a `CharCounter`, "Save" and "Cancel". Save sends
       `PATCH /api/applications/:id/notes/:noteId` with `{ body }`, then closes
       the editor, with 3.2's invalidations; Save with text whose trimmed value
       equals the stored body sends nothing and closes; Cancel closes with no
       request; a 400 shows its message under the textarea and keeps the text.
-- [ ] 3.4 `NotesPanel.test.tsx`, then `NotesPanel.tsx`: Delete asks
+- [x] 3.4 `NotesPanel.test.tsx`, then `NotesPanel.tsx`: Delete asks
       `confirm("Delete this note? It disappears from the app.")`. A cancelled
       confirm sends no request; a confirmed one sends
       `DELETE /api/applications/:id/notes/:noteId`, with 3.2's invalidations.

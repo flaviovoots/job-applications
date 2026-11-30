@@ -13,6 +13,9 @@ beforeEach(() => {
   window.google = {
     accounts: { id: { initialize: vi.fn(), renderButton: vi.fn() } },
   };
+  // jsdom doesn't implement confirm(). A test that cancels sets the return
+  // to false.
+  window.confirm = vi.fn(() => true);
 });
 
 afterEach(() => {
