@@ -1480,4 +1480,280 @@ Each step: write the test, watch it fail, then make it pass.
       holds none of them.
 - [x] 5.5 Add a decision log entry: the cleanup (5.4) and the changes listed
       at the top of this stage. Tick the steps.
-- [ ] Commit point: Stage 5 results (stays on `dev` until Stage 6's merge).
+- [x] Commit point: Stage 5 results (stays on `dev` until Stage 6's merge).
+
+## Stage 6: search, filter, sort, autocomplete, badges and the row menu
+
+Goal: on `https://jobs.<domain>`, the list has a search box (company, role
+and location, ignoring case and accents), a status filter (all, Open, Closed
+or one status) and sortable Company, Role, Status and Applied headers, all
+kept in the URL, so Back from a detail page shows the list as it was; each
+status shows as one of seven badge colors in the list, in Trash, on both
+detail pages and in the timeline; the form suggests existing companies, roles
+and locations; and on desktop, a right-click on a row, or Shift+F10 on its
+link, opens a menu with View, Edit, Notes and Move to Trash. S6.1 to S6.5
+pass on desktop, iPhone Safari and Android Chrome, S6.6 passes on desktop,
+and a long-press on a row is checked on both phones (the iPhone check named
+under "The Problem" in the design).
+
+Decided during the stage (recorded in the decision log at 6.5):
+`StatusBadge` goes in `ApplicationFields`' Status definition, which Stage 5
+moved out of `DetailPage.tsx`, so the trash detail page shows it too and
+`DetailPage.tsx` doesn't change (1.4); `StatusBadge.test.tsx` also checks that
+the seven statuses give seven different class strings, S6.5's check in code
+(1.2); `dir` is literal: `asc` is A to Z, the enum order or oldest first, and
+`desc` the reverse; a header's first click gives `asc`, except Applied, whose
+first click gives `desc` (newest first, the same rows as the default order)
+(2.3, 2.4); `sortApplications` takes one `Sort` (`{ key, dir }`) or `null`,
+not separate `sort` and `dir` arguments (2.3); text compares go through
+`compareText`, `localeCompare` with the locale fixed to `en`, so the order
+doesn't depend on the machine's locale, CI's included (2.3, 3.1); reading and
+writing the URL query are pure functions in `listView.ts` (`readListQuery`,
+`listSearch` and `toggleSort`), tested like the rest (2.4); both routers get
+`useTransitions={false}`: React Router 8 otherwise updates the location inside
+`startTransition`, and a search box bound to the URL would then be a
+controlled text input updated in a transition, which React doesn't support
+(2.5); the toolbar shows only when there is at least one application (2.6);
+`ApplicationForm` loads `['applications']` itself, so in edit mode it asks
+after the detail, and while that load is pending or after it fails the
+suggestions are empty, with no message (3.2); `setup.ts` stubs `showPopover`
+and `hidePopover` in every test, since jsdom 31.0.1 has no Popover API, and
+the close test fires the `toggle` event a browser fires on Escape (4.1, 4.2);
+opened from the keyboard, the menu sits under the company link, and it moves
+left or up to stay inside the window (4.2); Move to Trash in the menu closes
+it on success, is disabled while pending and shows a failure in the menu
+(4.3); the copy is "Search" (the search box's label, with the placeholder
+"Company, role or location"), "Status filter" (the select's label), "All
+statuses", "Open", "Closed", "No applications match your filters.", "↑" and
+"↓" on the sorted header, and "View", "Edit", "Notes" and "Move to Trash" in
+the menu.
+
+### Start
+
+- [x] 0.1 Tick Stage 5's last commit point and write these steps.
+- [ ] Commit point: Stage 6 steps.
+
+### Status badges
+
+- [ ] 1.1 Type `client/src/lib/badges.ts`: `STATUS_BADGES: Record<Status,
+      string>` with the design's seven class strings (saved `bg-slate-100
+      text-slate-800`, applied `bg-blue-100 text-blue-800`, interviewing
+      `bg-amber-100 text-amber-900`, offer `bg-green-100 text-green-800`,
+      rejected `bg-red-100 text-red-800`, withdrawn `bg-zinc-200
+      text-zinc-700`, no_response `bg-purple-100 text-purple-800`), each
+      written out in full so Tailwind finds it. Run `pnpm typecheck`.
+- [ ] 1.2 `client/src/components/StatusBadge.test.tsx`, then
+      `StatusBadge.tsx`: `StatusBadge({ status }: { status: Status })` gives
+      a `<span>` holding `STATUS_LABELS[status]`, with `inline-block rounded
+      px-2 py-0.5 text-xs font-medium whitespace-nowrap` and
+      `STATUS_BADGES[status]`. Cases: `no_response` shows "No response" with
+      `bg-purple-100 text-purple-800`; the seven statuses give seven different
+      class strings.
+- [ ] 1.3 `ListPage.test.tsx`, then `ListPage.tsx`: the Status cell in both
+      tables shows `StatusBadge`. Cases: in active mode, a No response row's
+      status is a badge with `bg-purple-100`; in trash mode, an Applied row's
+      is a badge with `bg-blue-100`.
+- [ ] 1.4 `DetailPage.test.tsx`, then `ApplicationFields.tsx`: the Status
+      definition shows `StatusBadge` in place of the label, so the detail page
+      and the trash detail page both get it. Case: on the detail page, the
+      Status definition holds a badge with its status's classes.
+      `TrashDetailPage.test.tsx` passes unchanged.
+- [ ] 1.5 `Timeline.test.tsx`, then `Timeline.tsx`: each entry shows
+      `StatusBadge` in place of its label, and the comment's "until Stage 6
+      adds StatusBadge" goes. Case: each entry's label is a badge with its
+      status's classes, and the entries' text stays as it is.
+- [ ] Commit point: status badges.
+
+### Search, filter and sort
+
+- [ ] 2.1 `listView.test.ts`, then `listView.ts`: `normalizeText(text)`
+      (`normalize("NFD")`, strip `\p{M}`, lower case) and
+      `searchApplications(list, q)`, which keeps, in the given order, the rows
+      whose company, role or location holds `normalizeText(q.trim())`; a
+      blank `q` keeps every row. Cases: `sao` finds `São Paulo Tech`; `ACME`
+      finds `Acme`; a role and a location each match; a row with no location
+      is still searched on company and role; `"  "` keeps every row.
+- [ ] 2.2 `listView.test.ts`, then `listView.ts`: `StatusFilter` (`"all" |
+      "open" | "closed" | Status`) and `filterApplications(list, filter)`,
+      with `OPEN_STATUSES` and `CLOSED_STATUSES` from `shared/fields.ts`.
+      Cases, on one row per status: `all` keeps all seven; `open` keeps only
+      saved, applied and interviewing; `closed` keeps only offer, rejected,
+      withdrawn and no response; `offer` keeps only offer.
+- [ ] 2.3 `listView.test.ts`, then `listView.ts`: `SortKey` (`"company" |
+      "role" | "status" | "appliedDate"`), `SortDir` (`"asc" | "desc"`),
+      `Sort` (`{ key: SortKey; dir: SortDir }`), `compareText(a, b)`
+      (`a.localeCompare(b, "en", { sensitivity: "base" })`) and
+      `sortApplications(list, sort: Sort | null = null)`. With `null` it gives
+      the default order, as now, and the existing cases stay. `asc` is A to Z
+      for company and role (`compareText`), the enum order for status, and
+      oldest first for applied date; `desc` is the reverse. Rows with no
+      applied date stay at the top in both directions, and ties sort by
+      created date, newest first, in both directions. Cases: each key in both
+      directions; `Ácme` and `acme` tie and fall back to created date; rows
+      with no applied date on top for `appliedDate` in both directions.
+- [ ] 2.4 `listView.test.ts`, then `listView.ts`: `ListQuery` (`{ q: string;
+      status: StatusFilter; sort: Sort | null }`),
+      `readListQuery(params: URLSearchParams)`, `listSearch(query)` and
+      `toggleSort(sort, key)`. `readListQuery` falls back to the default for
+      each missing or invalid value: `q` gives `""`, `status` gives `all`,
+      `sort` gives `null`, and a valid `sort` with no valid `dir` gets its
+      first-click direction (`desc` for `appliedDate`, `asc` otherwise).
+      `listSearch` gives the `URLSearchParams` for a query, leaving out the
+      defaults (an empty `q`, `status` `all` and a `null` sort), with `dir`
+      whenever `sort` is there. `toggleSort` reverses the direction when `key`
+      is the sorted key, and otherwise gives `key` with its first-click
+      direction. Cases: `?q=sao&status=open&sort=company&dir=desc` reads as
+      written and writes back the same; `status=nope`, `sort=salary`,
+      `sort=company&dir=up` and `sort=appliedDate` read with the fallbacks;
+      the defaults write as an empty string; from `null`, `toggleSort` on
+      `company` gives `asc`, then `desc`, then `asc`; on `appliedDate` it
+      gives `desc` first; switching keys starts at the new key's first-click
+      direction.
+- [ ] Commit point: list view functions.
+- [ ] 2.5 Type `client/src/main.tsx`'s `BrowserRouter` and
+      `renderWithProviders`' `MemoryRouter` with `useTransitions={false}`, so
+      a location change renders at once and the search box can take its value
+      from the URL. Run `pnpm test`.
+- [ ] 2.6 `ListPage.test.tsx`, then `ListPage.tsx`: in active mode, the rows
+      come from `readListQuery(searchParams)`: searched, filtered, then
+      sorted. Above the table, a toolbar (`flex flex-wrap gap-2`) holds
+      `<input type="search" aria-label="Search" placeholder="Company, role or
+      location">` and `<select aria-label="Status filter">` with "All
+      statuses", "Open", "Closed" and the seven status labels, both showing
+      the query's values. The Company, Role, Status and Applied headers each
+      hold a `<button>` with the column's name; the sorted one also shows an
+      `aria-hidden` "↑" (`asc`) or "↓" (`desc`), and its `<th>` has
+      `aria-sort` `ascending` or `descending`. The toolbar shows once there is
+      at least one application; when no row matches, "No applications match
+      your filters." shows in place of the table. Trash mode reads no query
+      and has no toolbar. Cases: at `/?q=sao&status=open&sort=company&dir=desc`,
+      only the open rows matching `sao` show, Z to A, the search box holds
+      `sao`, the filter shows Open, and Company has
+      `aria-sort="descending"`; a query that matches nothing shows the
+      no-match text with the toolbar; trash mode at `/?q=zzz` shows every row
+      and no search box.
+- [ ] 2.7 `ListPage.test.tsx`, then `ListPage.tsx`: each control writes the
+      URL with `setSearchParams(listSearch(next), { replace: true })`, so Back
+      leaves the list instead of undoing each change. In the test, a probe
+      next to `ListPage` shows `useNavigationType()` and
+      `useLocation().search`. Cases: typing `acme` in Search shows only
+      Acme's row, and the probe shows `REPLACE` and `?q=acme`; choosing Closed
+      shows only closed rows (`?status=closed`); clicking Company sorts A to Z
+      (`?sort=company&dir=asc`), and clicking it again Z to A; clicking
+      Applied first sorts newest first (`dir=desc`).
+- [ ] Commit point: search, filter and sort.
+
+### Autocomplete
+
+- [ ] 3.1 `client/src/lib/distinctValues.test.ts`, then `distinctValues.ts`:
+      `distinctValues(list: readonly ApplicationSummary[], field: "company" |
+      "role" | "location"): string[]`. It trims each value, drops blanks and
+      `null`, keeps one value per lower-cased spelling (the one from the row
+      with the newest `createdAt`), and sorts with `compareText`. Cases:
+      `Google` (oldest), `google ` and `GOOGLE` (newest) give one entry,
+      `GOOGLE`; blanks and `null` locations are dropped; `Zeta`, `Örsted` and
+      `acme` come out as `acme`, `Örsted`, `Zeta`.
+- [ ] 3.2 `ApplicationFormPage.test.tsx`, then `ApplicationFormPage.tsx`:
+      `ApplicationForm` loads `['applications']` from `GET /api/applications`,
+      as the list does, so in edit mode it asks after the detail has loaded.
+      Company, Role and Location get `list="company-options"`,
+      `"role-options"` and `"location-options"`, each with a `<datalist>` of
+      `distinctValues` over the loaded rows. With the form asking for the
+      list, `renderForm` and `renderEdit` queue `jsonResponse(200, [])` for it
+      after their current answers, and the indexes into
+      `fetchSpy.mock.calls` and the call counts after it move up by one.
+      Case: with the list answering `Google` (older) and `GOOGLE` (newer),
+      both with role `Engineer` and location `Lisbon`, and `Acme`, the
+      company input's `list` names a `<datalist>` holding `Acme` and
+      `GOOGLE`, and the role and location datalists hold `Engineer` and
+      `Lisbon` once each.
+- [ ] Commit point: autocomplete.
+
+### Row menu
+
+- [ ] 4.1 Type `client/src/test/setup.ts`: before each test, set
+      `HTMLElement.prototype.showPopover` and `hidePopover` to `vi.fn()`,
+      since jsdom 31.0.1 has no Popover API.
+- [ ] 4.2 `ListPage.test.tsx`, then `client/src/components/RowMenu.tsx` and
+      `ListPage.tsx`: in active mode, each row's link gets `onContextMenu`,
+      which calls `preventDefault()` and opens one `RowMenu` for that row,
+      rendered after the table, at the pointer (`clientX`, `clientY`) or, when
+      both are 0 (opened from the keyboard), at the link's bottom left
+      (`getBoundingClientRect()`). `RowMenu({ row, x, y, onClose })` is a
+      `<div popover="auto">` holding a `<ul>` of four buttons: "View", "Edit",
+      "Notes" and "Move to Trash". It sets `inset: auto`, `margin: 0`, `left`
+      and `top`, since a popover's default style centers it. On mount it calls
+      `showPopover()`, moves left or up by any overflow past the window's
+      right or bottom edge, and focuses View. Its `onToggle` calls `onClose`
+      when `newState` is `"closed"` (after Escape or a click outside), and
+      `onClose` removes the menu and focuses the row's link. Trash rows get no
+      handler. Cases: a right-click on a row's link is prevented, calls
+      `showPopover` once and shows the four buttons in that order, with focus
+      on View; a `toggle` event with `newState: "closed"` (what a browser
+      fires when Escape closes the menu; jsdom can't) removes the menu and
+      puts focus on the row's link; in trash mode, a right-click isn't
+      prevented and opens no menu (this case passes at once).
+- [ ] 4.3 `ListPage.test.tsx`, then `RowMenu.tsx`: View, Edit and Notes go to
+      `/applications/:id`, `/applications/:id/edit` and
+      `/applications/:id#notes`. Move to Trash acts as on the detail page
+      without leaving the list: it sends `DELETE /api/applications/:id`, then
+      removes `['application', id]`, invalidates `['applications']` and
+      `['trash']`, and calls `onClose`. It is disabled while pending, and a
+      failure shows its message in the menu. Cases: View, Edit and Notes each
+      land on their path (a route in the test shows the path and hash); Move
+      to Trash sends the DELETE, invalidates both keys and closes the menu,
+      and the Applications heading stays; a failure shows its message in the
+      menu.
+- [ ] Commit point: row menu.
+
+### Local check
+
+- [ ] 5.1 Run `pnpm check`.
+- [ ] 5.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+      `http://localhost:5173`, with one application per status (seven), one
+      company named `São Paulo Tech`, one company saved twice in different
+      capitals, and some applications with no applied date: search `sao`
+      and `ACME`; filter Open, Closed and Offer; sort each column both ways
+      (rows with no applied date stay on top both ways for Applied); open a
+      row, then go Back (the list as it was); type in Search, then go Back
+      (it leaves the list instead of undoing the typing); reload (the query
+      stays); click the app's name in the header (the query and the search
+      box clear); open `/?status=nope&sort=salary` (the default list); filter
+      to nothing (the no-match text); open `/trash?q=zzz` (every trashed row,
+      no toolbar). Check the seven badge colors in the list, and the badge on
+      a Trash row, both detail pages and the timeline.
+- [ ] 5.3 In New and in Edit, type the start of a company, a role and a
+      location (each suggested once, in its most recent spelling). Right-click
+      a row (the menu at the pointer, with focus on View), then press Escape
+      (focus back on the row's link); right-click and click outside (it
+      closes); right-click near the window's right and bottom edges (the menu
+      stays inside); right-click a second row while the menu is open; Tab to
+      a row and press Shift+F10 (the menu under the company). Use View, Edit,
+      Notes (the notes section has focus) and Move to Trash (the row goes,
+      and the page stays on the list). Right-click a Trash row (the browser's
+      own menu). In DevTools' responsive mode at 360 px, the list and its
+      toolbar have no sideways scrolling.
+- [ ] 5.4 Push `dev` and check that CI passes.
+
+### Deploy
+
+- [ ] 6.1 Add S6.1 to S6.6 to `docs/acceptance-checklist.md` (S6.1 to S6.5 on
+      desktop, iPhone Safari and Android Chrome; S6.6 on desktop only).
+- [ ] Commit point: Stage 6 checklist lines.
+- [ ] 6.2 Merge `dev` into `main` and push (this also brings Stage 5's
+      results). Check that `/healthz` shows `main`'s SHA. No new environment
+      variables.
+- [ ] 6.3 On desktop, add the applications the S6 lines need, since
+      `jobs_prod` has held none since Stage 5's cleanup: one per status
+      (seven), each with "Test" in the company, one of them with the company
+      S6.1 searches for, and some with an applied date and some without.
+- [ ] 6.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
+      S6.6 on desktop, with one run log row per device and browser. On both
+      phones, also long-press a row and note what opens (the browser's own
+      link menu or the row menu).
+- [ ] 6.5 Add a decision log entry: the run and the long-press check (6.4),
+      the "Test" applications, which stay for the full run (the done check
+      drops the collections after it), and the changes listed at the top of
+      this stage. Tick the steps.
+- [ ] Commit point: Stage 6 results (stays on `dev` until the next merge to
+      `main`).
