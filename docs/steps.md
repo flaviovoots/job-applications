@@ -1562,24 +1562,24 @@ the menu.
       `StatusBadge` in place of its label, and the comment's "until Stage 6
       adds StatusBadge" goes. Case: each entry's label is a badge with its
       status's classes, and the entries' text stays as it is.
-- [ ] Commit point: status badges.
+- [x] Commit point: status badges.
 
 ### Search, filter and sort
 
-- [ ] 2.1 `listView.test.ts`, then `listView.ts`: `normalizeText(text)`
+- [x] 2.1 `listView.test.ts`, then `listView.ts`: `normalizeText(text)`
       (`normalize("NFD")`, strip `\p{M}`, lower case) and
       `searchApplications(list, q)`, which keeps, in the given order, the rows
       whose company, role or location holds `normalizeText(q.trim())`; a
       blank `q` keeps every row. Cases: `sao` finds `São Paulo Tech`; `ACME`
       finds `Acme`; a role and a location each match; a row with no location
       is still searched on company and role; `"  "` keeps every row.
-- [ ] 2.2 `listView.test.ts`, then `listView.ts`: `StatusFilter` (`"all" |
+- [x] 2.2 `listView.test.ts`, then `listView.ts`: `StatusFilter` (`"all" |
       "open" | "closed" | Status`) and `filterApplications(list, filter)`,
       with `OPEN_STATUSES` and `CLOSED_STATUSES` from `shared/fields.ts`.
       Cases, on one row per status: `all` keeps all seven; `open` keeps only
       saved, applied and interviewing; `closed` keeps only offer, rejected,
       withdrawn and no response; `offer` keeps only offer.
-- [ ] 2.3 `listView.test.ts`, then `listView.ts`: `SortKey` (`"company" |
+- [x] 2.3 `listView.test.ts`, then `listView.ts`: `SortKey` (`"company" |
       "role" | "status" | "appliedDate"`), `SortDir` (`"asc" | "desc"`),
       `Sort` (`{ key: SortKey; dir: SortDir }`), `compareText(a, b)`
       (`a.localeCompare(b, "en", { sensitivity: "base" })`) and
@@ -1591,7 +1591,7 @@ the menu.
       created date, newest first, in both directions. Cases: each key in both
       directions; `Ácme` and `acme` tie and fall back to created date; rows
       with no applied date on top for `appliedDate` in both directions.
-- [ ] 2.4 `listView.test.ts`, then `listView.ts`: `ListQuery` (`{ q: string;
+- [x] 2.4 `listView.test.ts`, then `listView.ts`: `ListQuery` (`{ q: string;
       status: StatusFilter; sort: Sort | null }`),
       `readListQuery(params: URLSearchParams)`, `listSearch(query)` and
       `toggleSort(sort, key)`. `readListQuery` falls back to the default for
