@@ -1195,11 +1195,11 @@ Each step: write the test, watch it fail, then make it pass.
       `/applications/<id>#notes` (the page scrolls to the notes section, which
       has focus). In DevTools' responsive mode at 360 px, the notes have no
       sideways scrolling.
-- [ ] 4.3 Push `dev` and check that CI passes.
+- [x] 4.3 Push `dev` and check that CI passes.
 
 ### Deploy
 
-- [ ] 5.1 Add S4b.1 to S4b.3 to `docs/acceptance-checklist.md` (desktop,
+- [x] 5.1 Add S4b.1 to S4b.3 to `docs/acceptance-checklist.md` (desktop,
       iPhone Safari and Android Chrome).
 - [ ] Commit point: Stage 4b checklist lines.
 - [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4a's

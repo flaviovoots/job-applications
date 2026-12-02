@@ -30,6 +30,9 @@ means it isn't.
 | S4a.5 | 4a | Move a "Test" application to Trash. | Back on the list, which no longer shows it. | yes | yes | yes |
 | S4a.6 | 4a | Copy the URL of one of the author's applications, then sign in with the second account and open it. | "Not found". | yes | yes | yes |
 | S4a.7 | 4a | Change an application's status twice in the quick status control. | The timeline shows the first entry and both changes, oldest first, in local time. | yes | yes | yes |
+| S4b.1 | 4b | On an application with a company that says "Test", add two notes. | The newer note shows first, and each shows its local time. | yes | yes | yes |
+| S4b.2 | 4b | Edit one of them and save. | The new text shows, with "edited". | yes | yes | yes |
+| S4b.3 | 4b | Delete one and cancel the confirmation, then delete it again and confirm. Then reload. | After Cancel, the note stays. After confirming, it disappears and doesn't come back after the reload. | yes | yes | yes |
 
 ## Run log
 
