@@ -27,3 +27,13 @@ const timeFormat = new Intl.DateTimeFormat("en-US", {
 export function formatTime(iso: string): string {
   return timeFormat.format(new Date(iso));
 }
+
+// No timeZone either, unlike dayFormat.
+const localDayFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+});
+
+// The local calendar date of an ISO instant (such as a deletedAt).
+export function localDay(iso: string): string {
+  return localDayFormat.format(new Date(iso));
+}

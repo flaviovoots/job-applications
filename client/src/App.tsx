@@ -93,6 +93,7 @@ export default function App() {
             path="/applications/:id/edit"
             element={<ApplicationFormPage />}
           />
+          <Route path="/trash" element={<ListPage mode="trash" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

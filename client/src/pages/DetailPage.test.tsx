@@ -226,6 +226,21 @@ describe("DetailPage", () => {
     expect(queryClient.getQueryData(["application", "app-1"])).toBeUndefined();
   });
 
+  it("invalidates the list and Trash after Move to Trash", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const fetchSpy = await renderLoaded();
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(200, []));
+
+    fireEvent.click(trashButton());
+
+    await screen.findByRole("heading", { level: 1, name: "Applications" });
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["applications"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["trash"] });
+  });
+
   it("sends no second DELETE while the first is pending", async () => {
     const fetchSpy = await renderLoaded();
     fetchSpy.mockReturnValueOnce(new Promise(() => {}));

@@ -44,13 +44,14 @@ function Detail({ application }: { application: ApplicationDetail }) {
     if (hash === "#notes") notesRef.current?.focus();
   }, [hash]);
 
-  // No confirmation: Trash keeps it until Delete forever (Stage 5).
+  // No confirmation: Trash keeps it until Delete forever.
   const trash = useMutation({
     mutationFn: () =>
       apiFetch<void>(`/api/applications/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: ["application", id] });
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
       void navigate("/");
     },
   });

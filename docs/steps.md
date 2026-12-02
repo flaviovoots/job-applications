@@ -1351,18 +1351,18 @@ Each step: write the test, watch it fail, then make it pass.
       the design. `trashed()` and `exportAll` already filter on `userId`, so
       the test passes at once; with `userId` taken out of both, each case
       fails.
-- [ ] Commit point: export route and cross-user cases.
+- [x] Commit point: export route and cross-user cases.
 
 ### Client
 
-- [ ] 3.1 `client/src/lib/dates.test.ts`, then `dates.ts`: in New York,
+- [x] 3.1 `client/src/lib/dates.test.ts`, then `dates.ts`: in New York,
       `localDay("2026-11-15T04:30:00.000Z")` gives `Nov 14, 2026` (`en-US`,
       `dateStyle: "medium"`, no `timeZone`, so the browser's zone).
-- [ ] 3.2 `DetailPage.test.tsx`, then `DetailPage.tsx`: Move to Trash also
+- [x] 3.2 `DetailPage.test.tsx`, then `DetailPage.tsx`: Move to Trash also
       invalidates `['trash']`, now that `/trash` loads it, and the "(Stage
       5)" in its comment goes. Case: Move to Trash invalidates
       `['applications']` and `['trash']`.
-- [ ] 3.3 `ListPage.test.tsx`, then `ListPage.tsx`, trash mode:
+- [x] 3.3 `ListPage.test.tsx`, then `ListPage.tsx`, trash mode:
       `ListPage({ mode = "active" }: { mode?: "active" | "trash" })`, and
       `App.tsx` gains `/trash` with `<ListPage mode="trash" />`. Trash mode
       loads `['trash']` from `GET /api/trash` and shows a `<h1>` "Trash" with
@@ -1375,7 +1375,7 @@ Each step: write the test, watch it fail, then make it pass.
       `deletedAt` of `2026-11-15T04:30:00.000Z` shows `Nov 14, 2026`; two
       rows render in the given order, each linking to `/trash/<id>`; an
       empty Trash shows "Trash is empty.".
-- [ ] 3.4 `ListPage.test.tsx`, then `ListPage.tsx`: each trash row is a
+- [x] 3.4 `ListPage.test.tsx`, then `ListPage.tsx`: each trash row is a
       `TrashRow` with its own two mutations and "Restore" and "Delete
       forever" buttons, stacked below `sm`, each with `relative` so it sits
       above the link's stretched box. Restore sends

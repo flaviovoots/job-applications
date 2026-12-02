@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { displayDay, formatTime, todayLocal } from "./dates";
+import { displayDay, formatTime, localDay, todayLocal } from "./dates";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -27,5 +27,12 @@ describe("formatTime", () => {
     expect(formatTime("2026-11-15T04:30:00.000Z")).toBe(
       "Nov 14, 2026, 11:30 PM",
     );
+  });
+});
+
+describe("localDay", () => {
+  // 04:30 UTC on the 15th is 23:30 on the 14th in New York.
+  it("shows the local calendar date of an ISO instant", () => {
+    expect(localDay("2026-11-15T04:30:00.000Z")).toBe("Nov 14, 2026");
   });
 });
