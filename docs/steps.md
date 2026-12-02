@@ -1211,4 +1211,254 @@ Each step: write the test, watch it fail, then make it pass.
       `window.confirm()` works on both phones.
 - [x] 5.4 Add a decision log entry: the phone confirm check (5.3) and the
       changes listed at the top of this stage. Tick the steps.
-- [ ] Commit point: Stage 4b results (stays on `dev` until Stage 5's merge).
+- [x] Commit point: Stage 4b results (stays on `dev` until Stage 5's merge).
+
+## Stage 5: Trash, Restore, Delete forever and Export
+
+Goal: on `https://jobs.<domain>`, the signed-in account opens Trash from the
+header and sees each trashed application with the local date it was deleted;
+opens one read-only, with its fields and timeline but no notes; restores one,
+with its notes and history unchanged; deletes one forever after a
+confirmation that names its company and role, after which its old URLs show
+"Not found"; and downloads an export named with today's local date that holds
+every application, active and trashed, with live notes and history. S5.1 to
+S5.5 pass on desktop, iPhone Safari and Android Chrome, and the "Test"
+applications from Stages 3 to 5 are deleted forever.
+
+Decided during the stage (recorded in the decision log at 5.5):
+`TrashSummary` and `TrashedDetail` type `deletedAt` as `string`, since a
+trashed application always has one, and the export type is `ExportFile`
+(1.1); `SUMMARY_KEYS` and `DETAIL_KEYS` move from `applications.test.ts` to
+`server/test/helpers.ts`, so the trash and export tests share them (2.1); the
+server sorts the trash list, and trash mode renders it in the order it gets
+it (2.1, 3.3); `application.purged`'s `notes` counts every stored note,
+deleted ones included, since the purge removes them all (2.4); `exportAll`
+filters on `{ userId }` alone, the one repo function that uses neither
+`active()` nor `trashed()` (2.5); the export uses `date` when `parseDay()`
+accepts it, so an impossible date, a date after tomorrow in UTC or a repeated
+`date` falls back to the server's UTC date (2.5); the export file is indented
+with two spaces, so it reads in a text editor (2.5); Bob's export is checked
+in `crossUser.test.ts` only, with the other cross-user cases (2.6); after a
+restore or a purge, the client invalidates `['trash']` and `['applications']`
+(plus `['application', id]` after a restore from the trash detail page, which
+first removes `['trash', id]`, as Move to Trash does with
+`['application', id]`), and Move to Trash now also invalidates `['trash']`
+(3.2, 3.4, 3.6); both Trash actions are disabled while either request is
+pending (3.4, 3.6); the detail page's `<dl>` moves into `ApplicationFields`,
+which the trash detail page shares (3.5); the trash detail page says "In
+Trash since <date>" under the role, since nothing else tells it apart from
+the detail page (3.6); trash rows show Company, Role, Status, Deleted (from
+`sm` up) and the two buttons, stacked below `sm` (3.3, 3.4); the copy is
+"Trash" (the header link and the trash list's `<h1>`), "Trash is empty.",
+"Deleted", "Restore", "Delete forever", "In Trash since" and "Export".
+
+### Start
+
+- [x] 0.1 Tick Stage 4b's last commit point and write these steps.
+- [ ] Commit point: Stage 5 steps.
+
+### Shared
+
+- [ ] 1.1 Type `shared/api.ts`: `TrashSummary` (`ApplicationSummary` plus
+      `deletedAt: string`), `TrashedDetail` (`ApplicationDetail` without
+      `notes`, with `deletedAt: string`) and `ExportFile`
+      (`{ exportedAt: string; applications: ApplicationDetail[] }`). In
+      `client/src/test/responses.ts`, `buildTrashSummary(overrides)` gives
+      `buildSummary()` plus `deletedAt: "2026-11-02T12:00:00.000Z"`, and
+      `buildTrashedDetail(overrides)` gives `buildDetail()` without `notes`,
+      with the same `deletedAt`. Run `pnpm typecheck`.
+
+### Server
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 2.1 First move `SUMMARY_KEYS` and `DETAIL_KEYS` from
+      `applications.test.ts` to `server/test/helpers.ts` (`pnpm test` stays
+      green). Then `server/test/trash.test.ts` (signed in as Alice, with
+      `Date` faked as in `notes.test.ts`): with three applications, two of
+      them moved to Trash (`DELETE /api/applications/:id`) at different faked
+      times, `GET /api/trash` gives 200 with only those two, newest
+      `deletedAt` first, each with exactly `SUMMARY_KEYS` plus `deletedAt`,
+      which holds the faked time it was trashed; with none in Trash, it
+      gives `[]`. This brings in `trashed(userId)` in `repo.ts` (its top
+      comment changes to match), `listTrashed(userId)` (`find` on
+      `trashed(userId)`, the summary fields plus `deletedAt`, sorted by
+      `deletedAt` newest first) and `trashRouter()` in
+      `server/src/applications/trashRoutes.ts` with `GET /`, mounted by
+      `createApp` on `/api/trash` after `requireAuth`.
+- [ ] 2.2 `trash.test.ts`: `GET /api/trash/:id` on a trashed application with
+      a note gives 200 with exactly `DETAIL_KEYS` without `notes`, and
+      `deletedAt` set; an active id, an id that matches nothing and a
+      malformed id each give 404. This brings in `getTrashed(userId, id)`
+      (`findOne` on `trashed(userId)` plus `_id`, with a projection that
+      leaves out `notes`; the `toJSON` transform already skips notes it
+      doesn't get) and `GET /:id`.
+- [ ] 2.3 `trash.test.ts`: `POST /api/trash/:id/restore` with `{}` gives 204;
+      after it, the application is back in `GET /api/applications` and gone
+      from `GET /api/trash`, and its detail has `deletedAt: null` and the
+      same notes and `statusHistory` as before it went to Trash (no new
+      entry). A second restore, an active id, an id that matches nothing and
+      a malformed id each give 404. This brings in `restore(userId, id)`
+      (`updateOne` on `trashed(userId)` plus `_id`, with
+      `$set: { deletedAt: null }`; the route turns a `matchedCount` of 0 into
+      a 404) and `POST /:id/restore`.
+- [ ] 2.4 `trash.test.ts`, in a `describe` whose app logs to
+      `captureStream()`, as in `auth.test.ts`'s sign-in logs:
+      `DELETE /api/trash/:id` on a trashed application with two notes, one of
+      them deleted, gives 204; after it, no document has that id (read
+      through the model), `GET /api/trash/:id` and
+      `GET /api/applications/:id` give 404, and one log line has
+      `msg: "application.purged"` and `notes: 2`, with no line holding the
+      company. A second DELETE gives 404. DELETE on an active id gives 404
+      and leaves the document unchanged; an id that matches nothing and a
+      malformed id each give 404. This brings in `purge(userId, id)`
+      (`findOneAndDelete` on `trashed(userId)` plus `_id`; it returns the
+      deleted document, or `null`) and `DELETE /:id`, which logs
+      `req.log.info({ notes: doc.notes.length }, "application.purged")`.
+- [ ] Commit point: trash routes.
+- [ ] 2.5 `server/test/export.test.ts` (signed in as Alice, with `Date`
+      faked): with two applications created at different faked times, the
+      older with two notes (one deleted) and the newer in Trash,
+      `GET /api/export?date=2026-11-14` gives 200 with a JSON `Content-Type`,
+      `Content-Disposition: attachment;
+      filename="job-applications-2026-11-14.json"` and a body of exactly
+      `{ exportedAt, applications }`: `exportedAt` is the faked time, and the
+      two applications come newest created first, each with exactly
+      `DETAIL_KEYS`, the trashed one with `deletedAt` set, the other with
+      only its live note, and both with their `statusHistory`. The body's
+      text is indented with two spaces. With the clock at
+      `2026-11-15T03:00:00.000Z` (still Nov 14 in New York), no `date`,
+      `date=2026-02-30`, `date=nope`, `date=2026-11-17` (after tomorrow in
+      UTC) and `date` given twice each name the file
+      `job-applications-2026-11-15.json`. This brings in `exportAll(userId)`
+      (`find` on `{ userId }`, sorted by `createdAt` newest first) and
+      `exportRouter()` in `server/src/applications/exportRoute.ts` with
+      `GET /`, mounted by `createApp` on `/api/export` after `requireAuth`:
+      it uses `date` when it is a string that `parseDay()` accepts, and
+      `formatDay(new Date())` otherwise, then calls `res.attachment()` with
+      the filename and sends
+      `JSON.stringify({ exportedAt, applications }, null, 2)`.
+- [ ] 2.6 `crossUser.test.ts`: with one application of Bob's, and two of
+      Alice's, one of them in Trash, Bob's `GET /api/trash` and his export
+      hold none of Alice's data, and Bob gets 404 on her
+      `GET /api/trash/:id`, `POST /api/trash/:id/restore` and
+      `DELETE /api/trash/:id`, after which her application is still in
+      Trash, unchanged. That completes the cross-user cases under "Tests" in
+      the design.
+- [ ] Commit point: export route and cross-user cases.
+
+### Client
+
+- [ ] 3.1 `client/src/lib/dates.test.ts`, then `dates.ts`: in New York,
+      `localDay("2026-11-15T04:30:00.000Z")` gives `Nov 14, 2026` (`en-US`,
+      `dateStyle: "medium"`, no `timeZone`, so the browser's zone).
+- [ ] 3.2 `DetailPage.test.tsx`, then `DetailPage.tsx`: Move to Trash also
+      invalidates `['trash']`, now that `/trash` loads it, and the "(Stage
+      5)" in its comment goes. Case: Move to Trash invalidates
+      `['applications']` and `['trash']`.
+- [ ] 3.3 `ListPage.test.tsx`, then `ListPage.tsx`, trash mode:
+      `ListPage({ mode = "active" }: { mode?: "active" | "trash" })`, and
+      `App.tsx` gains `/trash` with `<ListPage mode="trash" />`. Trash mode
+      loads `['trash']` from `GET /api/trash` and shows a `<h1>` "Trash" with
+      no "New application" link, "Loading…" and the failure handling as in
+      active mode, and "Trash is empty." when there are none. Rows come in
+      the order given. The columns are Company (the row's one link, to
+      `/trash/<id>`, stretched as in active mode), Role, Status, Deleted
+      (`localDay(deletedAt)`, from `sm` up, like Location) and a last column
+      with an `sr-only` header "Actions", which 3.4 fills. Cases: a
+      `deletedAt` of `2026-11-15T04:30:00.000Z` shows `Nov 14, 2026`; two
+      rows render in the given order, each linking to `/trash/<id>`; an
+      empty Trash shows "Trash is empty.".
+- [ ] 3.4 `ListPage.test.tsx`, then `ListPage.tsx`: each trash row is a
+      `TrashRow` with its own two mutations and "Restore" and "Delete
+      forever" buttons, stacked below `sm`, each with `relative` so it sits
+      above the link's stretched box. Restore sends
+      `POST /api/trash/:id/restore`. Delete forever asks
+      `confirm(purgeMessage(row))`, and once confirmed sends
+      `DELETE /api/trash/:id`. Each, on success, invalidates `['trash']` and
+      `['applications']` and stays on `/trash`. Both buttons are disabled
+      while either request is pending, and a failure shows its message in
+      the row. This brings in `purgeMessage({ company, role })` in
+      `client/src/lib/confirmText.ts`, which gives
+      `Delete "<company> – <role>" forever? This can't be undone.` (an en
+      dash). Cases: Restore sends the POST and invalidates both keys; a
+      cancelled Delete forever sends no request, and the confirm text is
+      `Delete "Acme – Engineer" forever? This can't be undone.`; a confirmed
+      one sends the DELETE and invalidates both keys; both buttons are
+      disabled while the POST is pending.
+- [ ] Commit point: trash list.
+- [ ] 3.5 Move the detail page's `<dl>` and its `Field` into
+      `client/src/components/ApplicationFields.tsx`:
+      `ApplicationFields({ application })`, typed so that both
+      `ApplicationDetail` and `TrashedDetail` fit. `DetailPage.tsx` renders
+      it in the same place, and `DetailPage.test.tsx` passes unchanged.
+- [ ] 3.6 `client/src/pages/TrashDetailPage.test.tsx`, then
+      `TrashDetailPage.tsx`, rendered through `App` at `/trash/:id` with
+      `GET /api/me` answering 200; `App.tsx` gains the route. It loads
+      `['trash', id]` from `GET /api/trash/:id` and shows the company as the
+      `<h1>`, the role under it, "In Trash since `localDay(deletedAt)`.",
+      `ApplicationFields`, `Timeline`, and "Restore" and "Delete forever"
+      buttons; no notes, no Edit link and no quick status control.
+      "Loading…", a 404 and any other failure are handled as on the detail
+      page. Restore sends `POST /api/trash/:id/restore`, then removes
+      `['trash', id]`, invalidates `['trash']`, `['applications']` and
+      `['application', id]`, and goes to `/applications/:id`. Delete forever
+      asks `confirm(purgeMessage(application))`; once confirmed it sends
+      `DELETE /api/trash/:id`, then removes `['trash', id]`, invalidates
+      `['trash']` and `['applications']`, and goes to `/trash`. Both buttons
+      are disabled while either request is pending, and a failure shows its
+      message next to them. Cases: the fields, the timeline and "In Trash
+      since Nov 14, 2026." render, with no "Notes" heading, "Edit" link or
+      "Save status" button; Restore shows the detail page; a cancelled
+      Delete forever sends no request, and the confirm text names the
+      company and role; a confirmed one shows the Trash heading; a 404 shows
+      "Not found".
+- [ ] 3.7 `App.test.tsx`, then `App.tsx`: between New and the email, the
+      header gains a "Trash" link to `/trash` and an "Export" link, a plain
+      `<a href="/api/export?date=<todayLocal()>" download>`. The header
+      re-renders whenever `['me']` refetches on window focus, so a tab left
+      open overnight gets the new date. Cases, with `Date` faked at
+      `2026-11-15T03:00:00.000Z`: the Export link's `href` is
+      `/api/export?date=2026-11-14`, and it has `download`; the Trash link
+      shows the Trash heading.
+- [ ] Commit point: trash detail page and header links.
+
+### Local check
+
+- [ ] 4.1 Run `pnpm check`.
+- [ ] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+      `http://localhost:5173`, on an application with two notes and a status
+      change: Move to Trash, then open Trash from the header (the row shows
+      today's local date under Deleted); click the row on its role, not the
+      company (the read-only page, with "In Trash since", the fields and the
+      timeline, and no notes, Edit or status control); Restore (its detail
+      page, with both notes and the same timeline); trash it again, then
+      Restore from its Trash row (the page stays on `/trash` and the row
+      goes); trash it again, then Delete forever and cancel (it stays), then
+      Delete forever and confirm (it goes); open its old
+      `/applications/<id>` and `/trash/<id>` URLs ("Not found" for both);
+      Export (the file is named with today's local date, and holds the active
+      and trashed applications with their history and live notes, and no
+      deleted note). Tab through Trash (the row's link, then Restore and
+      Delete forever). In DevTools' responsive mode at 360 px, Trash has no
+      sideways scrolling.
+- [ ] 4.3 Push `dev` and check that CI passes.
+
+### Deploy
+
+- [ ] 5.1 Add S5.1 to S5.5 to `docs/acceptance-checklist.md` (desktop,
+      iPhone Safari and Android Chrome).
+- [ ] Commit point: Stage 5 checklist lines.
+- [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4b's
+      results). Check that `/healthz` shows `main`'s SHA. No new environment
+      variables.
+- [ ] 5.3 Run S5.1 to S5.5 on desktop, iPhone Safari and Android Chrome, with
+      one run log row per device and browser, on applications whose company
+      says "Test". On phones, S5.4 checks the file's name; on desktop, it
+      also checks what the file holds.
+- [ ] 5.4 Delete forever the "Test" applications left from Stages 3 to 5:
+      Move each to Trash, then Delete forever from Trash. An export then
+      holds none of them.
+- [ ] 5.5 Add a decision log entry: the cleanup (5.4) and the changes listed
+      at the top of this stage. Tick the steps.
+- [ ] Commit point: Stage 5 results (stays on `dev` until Stage 6's merge).
