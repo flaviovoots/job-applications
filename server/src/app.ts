@@ -3,6 +3,7 @@ import express, { type Express } from "express";
 import mongoose from "mongoose";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
+import { exportRouter } from "./applications/exportRoute.js";
 import { notesRouter } from "./applications/notesRoutes.js";
 import { applicationsRouter } from "./applications/routes.js";
 import { trashRouter } from "./applications/trashRoutes.js";
@@ -44,6 +45,7 @@ export function createApp({ config, logger, verifyIdToken }: AppDeps): Express {
   app.use("/api/applications", applicationsRouter());
   app.use("/api/applications/:id/notes", notesRouter());
   app.use("/api/trash", trashRouter());
+  app.use("/api/export", exportRouter());
   app.use(["/api", "/auth"], apiNotFound);
   app.use(
     "/assets",

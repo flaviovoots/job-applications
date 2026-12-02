@@ -1,6 +1,7 @@
 // The only module that calls the Application model. Every function takes
 // userId first and filters with active() or trashed(), so a route sees only
-// the applications its router acts on.
+// the applications its router acts on; exportAll, which holds both, filters
+// on userId alone.
 import mongoose from "mongoose";
 import type { Status } from "../../../shared/fields.js";
 import type { NormalizedInput } from "./input.js";
@@ -32,6 +33,12 @@ export function listTrashed(userId: string) {
 // A malformed id throws a CastError, which the error handler turns into 404.
 export function getActive(userId: string, id: string) {
   return Application.findOne({ ...active(userId), _id: id });
+}
+
+// Every application, active and trashed, newest created first; toJSON leaves
+// out deleted notes.
+export function exportAll(userId: string) {
+  return Application.find({ userId }).sort({ createdAt: -1 });
 }
 
 // Without its notes: Trash shows only enough to choose between Restore and

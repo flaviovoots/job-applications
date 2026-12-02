@@ -1237,20 +1237,23 @@ filters on `{ userId }` alone, the one repo function that uses neither
 `active()` nor `trashed()` (2.5); the export uses `date` when `parseDay()`
 accepts it, so an impossible date, a date after tomorrow in UTC or a repeated
 `date` falls back to the server's UTC date (2.5); the export file is indented
-with two spaces, so it reads in a text editor (2.5); Bob's export is checked
-in `crossUser.test.ts` only, with the other cross-user cases (2.6); after a
-restore or a purge, the client invalidates `['trash']` and `['applications']`
-(plus `['application', id]` after a restore from the trash detail page, which
-first removes `['trash', id]`, as Move to Trash does with
-`['application', id]`), and Move to Trash now also invalidates `['trash']`
-(3.2, 3.4, 3.6); both Trash actions are disabled while either request is
-pending (3.4, 3.6); the detail page's `<dl>` moves into `ApplicationFields`,
-which the trash detail page shares (3.5); the trash detail page says "In
-Trash since <date>" under the role, since nothing else tells it apart from
-the detail page (3.6); trash rows show Company, Role, Status, Deleted (from
-`sm` up) and the two buttons, stacked below `sm` (3.3, 3.4); the copy is
-"Trash" (the header link and the trash list's `<h1>`), "Trash is empty.",
-"Deleted", "Restore", "Delete forever", "In Trash since" and "Export".
+with two spaces, so it reads in a text editor (2.5); the export route sets
+`Content-Disposition` by hand, since `res.attachment()` leaves a plain
+filename unquoted and the design names the quoted form (2.5); Bob's export
+is checked in `crossUser.test.ts` only, with the other cross-user cases
+(2.6); after a restore or a purge, the client invalidates `['trash']` and
+`['applications']` (plus `['application', id]` after a restore from the
+trash detail page, which first removes `['trash', id]`, as Move to Trash
+does with `['application', id]`), and Move to Trash now also invalidates
+`['trash']` (3.2, 3.4, 3.6); both Trash actions are disabled while either
+request is pending (3.4, 3.6); the detail page's `<dl>` moves into
+`ApplicationFields`, which the trash detail page shares (3.5); the trash
+detail page says "In Trash since <date>" under the role, since nothing else
+tells it apart from the detail page (3.6); trash rows show Company, Role,
+Status, Deleted (from `sm` up) and the two buttons, stacked below `sm` (3.3,
+3.4); the copy is "Trash" (the header link and the trash list's `<h1>`),
+"Trash is empty.", "Deleted", "Restore", "Delete forever", "In Trash since"
+and "Export".
 
 ### Start
 
@@ -1315,8 +1318,8 @@ Each step: write the test, watch it fail, then make it pass.
       (`findOneAndDelete` on `trashed(userId)` plus `_id`; it returns the
       deleted document, or `null`) and `DELETE /:id`, which logs
       `req.log.info({ notes: doc.notes.length }, "application.purged")`.
-- [ ] Commit point: trash routes.
-- [ ] 2.5 `server/test/export.test.ts` (signed in as Alice, with `Date`
+- [x] Commit point: trash routes.
+- [x] 2.5 `server/test/export.test.ts` (signed in as Alice, with `Date`
       faked): with two applications created at different faked times, the
       older with two notes (one deleted) and the newer in Trash,
       `GET /api/export?date=2026-11-14` gives 200 with a JSON `Content-Type`,
@@ -1327,24 +1330,27 @@ Each step: write the test, watch it fail, then make it pass.
       `DETAIL_KEYS`, the trashed one with `deletedAt` set, the other with
       only its live note, and both with their `statusHistory`. The body's
       text is indented with two spaces. With the clock at
-      `2026-11-15T03:00:00.000Z` (still Nov 14 in New York), no `date`,
-      `date=2026-02-30`, `date=nope`, `date=2026-11-17` (after tomorrow in
-      UTC) and `date` given twice each name the file
+      `2026-11-15T03:00:00.000Z` (still Nov 14 in New York),
+      `date=2026-11-14` names the file `job-applications-2026-11-14.json`,
+      while no `date`, `date=2026-02-30`, `date=nope`, `date=2026-11-17`
+      (after tomorrow in UTC) and `date` given twice each name it
       `job-applications-2026-11-15.json`. This brings in `exportAll(userId)`
       (`find` on `{ userId }`, sorted by `createdAt` newest first) and
       `exportRouter()` in `server/src/applications/exportRoute.ts` with
       `GET /`, mounted by `createApp` on `/api/export` after `requireAuth`:
       it uses `date` when it is a string that `parseDay()` accepts, and
-      `formatDay(new Date())` otherwise, then calls `res.attachment()` with
-      the filename and sends
-      `JSON.stringify({ exportedAt, applications }, null, 2)`.
-- [ ] 2.6 `crossUser.test.ts`: with one application of Bob's, and two of
+      `formatDay(new Date())` otherwise, sets `Content-Disposition` by hand
+      (`res.attachment()` leaves a plain filename unquoted) and sends
+      `JSON.stringify({ exportedAt, applications }, null, 2)` as JSON.
+- [x] 2.6 `crossUser.test.ts`: with one application of Bob's, and two of
       Alice's, one of them in Trash, Bob's `GET /api/trash` and his export
       hold none of Alice's data, and Bob gets 404 on her
       `GET /api/trash/:id`, `POST /api/trash/:id/restore` and
       `DELETE /api/trash/:id`, after which her application is still in
       Trash, unchanged. That completes the cross-user cases under "Tests" in
-      the design.
+      the design. `trashed()` and `exportAll` already filter on `userId`, so
+      the test passes at once; with `userId` taken out of both, each case
+      fails.
 - [ ] Commit point: export route and cross-user cases.
 
 ### Client

@@ -1,4 +1,4 @@
-// Bob must never reach Alice's data. Later stages add one case per data route.
+// Bob must never reach Alice's data: a case for every data route.
 import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -97,4 +97,62 @@ describe("another account's notes", () => {
     const after = await alice.get(appUrl);
     expect(after.body.notes).toEqual([note.body]);
   });
+});
+
+describe("another account's Trash and export", () => {
+  // Alice: one active application and one in Trash. Bob: one of his own, in
+  // Trash, so his lists aren't empty.
+  async function setUp() {
+    await alice
+      .post("/api/applications")
+      .send(buildInput({ company: "Alice Active" }));
+    const alices = await alice
+      .post("/api/applications")
+      .send(buildInput({ company: "Alice Trashed" }));
+    await alice.delete(`/api/applications/${alices.body.id}`).expect(204);
+    const bobs = await bob
+      .post("/api/applications")
+      .send(buildInput({ company: "Bob's" }));
+    await bob.delete(`/api/applications/${bobs.body.id}`).expect(204);
+    return { aliceTrashedId: alices.body.id, bobId: bobs.body.id };
+  }
+
+  it("leaves Alice's applications out of Bob's Trash and export", async () => {
+    const { bobId } = await setUp();
+
+    const trash = await bob.get("/api/trash");
+    const exported = await bob.get("/api/export");
+
+    expect(trash.status).toBe(200);
+    expect(trash.body.map((row: { id: string }) => row.id)).toEqual([bobId]);
+    expect(exported.status).toBe(200);
+    expect(
+      exported.body.applications.map((app: { id: string }) => app.id),
+    ).toEqual([bobId]);
+    expect(trash.text + exported.text).not.toContain("Alice");
+  });
+
+  it.each([
+    ["GET", (url: string) => bob.get(url)],
+    ["POST restore", (url: string) => bob.post(`${url}/restore`).send({})],
+    ["DELETE", (url: string) => bob.delete(url)],
+  ])(
+    "gives Bob 404 on %s of Alice's trashed application",
+    async (_method, send) => {
+      const { aliceTrashedId } = await setUp();
+      const url = `/api/trash/${aliceTrashedId}`;
+      const before = await alice.get(url);
+
+      const res = await send(url);
+
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({
+        error: "Not found",
+        requestId: expect.any(String),
+      });
+      const after = await alice.get(url);
+      expect(after.status).toBe(200);
+      expect(after.body).toEqual(before.body);
+    },
+  );
 });
