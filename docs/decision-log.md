@@ -4,6 +4,103 @@ Decisions made after the
 [design](designs/job_applications_tracker_design.md), newest first. Where an
 entry differs from the design, the entry wins.
 
+## 2026-12-02: Stage 5 results and changes to the design
+
+Results of Stage 5's production run and of the cleanup of the "Test"
+applications, and changes to the Stage 5 table in "Detailed Implementation
+Plan", made during the stage.
+
+### Production run
+
+- The design's Stage 5 has no manual setup and no new environment
+  variables. The merge deployed `6a9ec2f`, and `/healthz` showed it. The same
+  merge brought Stage 4b's results to `main`.
+- S5.1 to S5.5 passed on the desktop in Brave, in Safari 16.0 on an iPhone
+  14 Pro and in Chrome 158.0.8127.92 on a Pixel 9 Pro XL (Android 17). On
+  each device, S5.1 to S5.3 used a new application with "Test" in the
+  company, two notes and a status change, which S5.3 deleted forever, and
+  S5.5 used a second one with a status change.
+
+### Cleanup
+
+- After the runs, every application in `jobs_prod` had "Test" in the
+  company: those left from Stages 3 to 4b, with their notes, and the ones
+  S5.5 added. Each was deleted forever through the app: moved to Trash if it
+  was still active, then deleted forever from its Trash row. A production
+  export then held no applications.
+
+### Acceptance checklist
+
+The S5 lines differ from the design's wording in five places:
+
+- S5.1 runs on an application with a company that says "Test", two notes
+  and a status change. It opens Trash from the header and taps the row on
+  its role, not its company. It also checks "In Trash since", and on the
+  desktop only the date under Deleted, since Trash hides that column below
+  640 px.
+- S5.2 restores from the trash detail page, which opens the application's
+  detail page rather than the list, then checks that the list shows it
+  again. S5.5 restores from the Trash row, so both Restore buttons run in
+  all three browsers.
+- S5.3 copies the application's URL first, then deletes it forever from the
+  trash detail page: it cancels the confirmation once before confirming, and
+  checks that the confirmation names the company and role. The Trash row's
+  Delete forever was checked in the local run and used again by the
+  cleanup.
+- S5.4 on the desktop also checks that the file leaves out deleted notes and
+  the application S5.3 deleted. It relies on the "Test" applications that
+  S4a.5 moved to Trash and the notes that S4b.3 deleted, which were still in
+  `jobs_prod`.
+- S5.5 uses a "Test" application with a status change, and also checks that
+  Restore on a Trash row stays on Trash and removes the row.
+
+### Changes to the Stage 5 table
+
+- `TrashSummary` and `TrashedDetail` type `deletedAt` as `string`, since a
+  trashed application always has one. The export type is `ExportFile`
+  (`{ exportedAt: string; applications: ApplicationDetail[] }`).
+- `SUMMARY_KEYS` and `DETAIL_KEYS` move from `applications.test.ts` to
+  `server/test/helpers.ts`, so the trash and export tests share them.
+- The server sorts the trash list, and trash mode renders it in the order it
+  gets it. `ListPage` splits into `ActiveList` and `TrashList`, which share
+  a `ListBody<T>` for the loading, failure, empty and table states. Trash
+  mode has its own `TrashTable`, with no sort.
+- `application.purged`'s `notes` counts every stored note, the deleted ones
+  included, since the purge removes them all.
+- `exportAll` filters on `{ userId }` alone, the one repo function that uses
+  neither `active()` nor `trashed()`.
+- The export uses `date` only when `parseDay()` accepts it, so an impossible
+  date, a date after tomorrow in UTC or a repeated `date` falls back to the
+  server's UTC date. The file is indented with two spaces, so it reads in a
+  text editor. The route sets `Content-Disposition` by hand, since
+  `res.attachment()` leaves a plain filename unquoted and the design names
+  the quoted form.
+- Bob's export is checked in `crossUser.test.ts` only, with the other
+  cross-user cases, rather than in `export.test.ts`.
+- After a restore or a purge, the client invalidates `['trash']` and
+  `['applications']`, and after a restore from the trash detail page also
+  `['application', id]`. Move to Trash now also invalidates `['trash']`.
+- On the trash detail page, `leftTrash()` removes `['trash', id]` before it
+  invalidates `['trash']`, which would otherwise match it and load it again,
+  getting a 404. Move to Trash does the same with `['application', id]`.
+- On a Trash row and on the trash detail page, both actions are disabled
+  while either request is pending, and starting one clears the other's
+  failure, so the latest one shows.
+- Beyond the listed cases, the Trash row and the trash detail page each test
+  that a failure shows its message, and the trash detail page tests that both
+  buttons are disabled while Delete forever is pending. Its Delete forever
+  test waits for "Trash is empty." before it counts fetches, since the Trash
+  heading renders before the list's GET goes out.
+- The detail page's `<dl>` moves into `ApplicationFields`, which the trash
+  detail page shares, so it takes `ApplicationDetail | TrashedDetail`.
+- The trash detail page says "In Trash since" and the local date under the
+  role, since nothing else tells it apart from the detail page.
+- Trash rows show Company, Role, Status, Deleted (from `sm` up) and the two
+  buttons, stacked below `sm`.
+- The copy is "Trash" (the header link and the trash list's `<h1>`), "Trash
+  is empty.", "Deleted", "Restore", "Delete forever", "In Trash since" and
+  "Export".
+
 ## 2026-12-02: Stage 4b results and changes to the design
 
 Results of Stage 4b's production run and of the phone confirm check, and

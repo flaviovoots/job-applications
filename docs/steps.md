@@ -1467,17 +1467,17 @@ Each step: write the test, watch it fail, then make it pass.
 
 - [x] 5.1 Add S5.1 to S5.5 to `docs/acceptance-checklist.md` (desktop,
       iPhone Safari and Android Chrome).
-- [ ] Commit point: Stage 5 checklist lines.
-- [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4b's
+- [x] Commit point: Stage 5 checklist lines.
+- [x] 5.2 Merge `dev` into `main` and push (this also brings Stage 4b's
       results). Check that `/healthz` shows `main`'s SHA. No new environment
       variables.
-- [ ] 5.3 Run S5.1 to S5.5 on desktop, iPhone Safari and Android Chrome, with
+- [x] 5.3 Run S5.1 to S5.5 on desktop, iPhone Safari and Android Chrome, with
       one run log row per device and browser, on applications whose company
       says "Test". On phones, S5.4 checks the file's name; on desktop, it
       also checks what the file holds.
-- [ ] 5.4 Delete forever the "Test" applications left from Stages 3 to 5:
+- [x] 5.4 Delete forever the "Test" applications left from Stages 3 to 5:
       Move each to Trash, then Delete forever from Trash. An export then
       holds none of them.
-- [ ] 5.5 Add a decision log entry: the cleanup (5.4) and the changes listed
+- [x] 5.5 Add a decision log entry: the cleanup (5.4) and the changes listed
       at the top of this stage. Tick the steps.
 - [ ] Commit point: Stage 5 results (stays on `dev` until Stage 6's merge).
