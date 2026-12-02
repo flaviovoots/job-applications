@@ -1,14 +1,13 @@
 import type { StatusHistoryEntry } from "../../../shared/api.js";
-import { STATUS_LABELS } from "../../../shared/fields.js";
 import { formatTime } from "../lib/dates";
+import StatusBadge from "./StatusBadge";
 
 // Oldest first for the server's ISO timestamps, which sort as text.
 function oldestFirst(a: StatusHistoryEntry, b: StatusHistoryEntry): number {
   return a.changedAt < b.changedAt ? -1 : a.changedAt > b.changedAt ? 1 : 0;
 }
 
-// An application's status changes, oldest first, in the browser's zone. The
-// label shows as text until Stage 6 adds StatusBadge.
+// An application's status changes, oldest first, in the browser's zone.
 export default function Timeline({
   history,
 }: {
@@ -23,7 +22,7 @@ export default function Timeline({
             key={`${entry.changedAt}-${entry.status}`}
             className="flex flex-wrap gap-x-2"
           >
-            <span className="font-medium">{STATUS_LABELS[entry.status]}</span>{" "}
+            <StatusBadge status={entry.status} />{" "}
             <time dateTime={entry.changedAt} className="text-gray-600">
               {formatTime(entry.changedAt)}
             </time>

@@ -28,6 +28,17 @@ describe("Timeline", () => {
     ]);
   });
 
+  it("shows each entry's status as a badge", () => {
+    render(<Timeline history={history} />);
+
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(items.map((item) => item.firstElementChild!.className)).toEqual([
+      expect.stringContaining("bg-slate-100"),
+      expect.stringContaining("bg-blue-100"),
+      expect.stringContaining("bg-amber-100"),
+    ]);
+  });
+
   it("sorts a copy, leaving the given history in its order", () => {
     render(<Timeline history={history} />);
 

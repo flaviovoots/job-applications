@@ -92,6 +92,18 @@ describe("ListPage", () => {
     expect(within(rows[1]).getByText("On-site")).toBeTruthy();
   });
 
+  it("shows each row's status as a badge", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, unsorted),
+    );
+
+    renderWithProviders(<ListPage />);
+
+    await screen.findByText("Acme");
+    const status = within(bodyRows()[1]).getByText("No response");
+    expect(status.className).toContain("bg-purple-100");
+  });
+
   // The link's hit area stretches over the row in CSS, which jsdom doesn't
   // lay out; S4a.1 checks that in a browser.
   it("gives each row one link, in the company cell, to its detail page", async () => {
@@ -171,6 +183,18 @@ describe("ListPage in trash mode", () => {
     await screen.findByText("Acme");
     // 04:30 UTC on the 15th is 23:30 on the 14th in New York.
     expect(within(bodyRows()[0]).getByText("Nov 14, 2026")).toBeTruthy();
+  });
+
+  it("shows each row's status as a badge", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, [buildTrashSummary({ status: "applied" })]),
+    );
+
+    renderWithProviders(<ListPage mode="trash" />);
+
+    await screen.findByText("Acme");
+    const status = within(bodyRows()[0]).getByText("Applied");
+    expect(status.className).toContain("bg-blue-100");
   });
 
   // The default sort would put Acme, with no applied date, first.

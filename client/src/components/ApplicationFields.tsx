@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { ApplicationDetail, TrashedDetail } from "../../../shared/api.js";
-import { STATUS_LABELS, WORK_MODE_LABELS } from "../../../shared/fields.js";
+import { WORK_MODE_LABELS } from "../../../shared/fields.js";
 import { displayDay } from "../lib/dates";
+import StatusBadge from "./StatusBadge";
 
 // One term and its definition; an empty value shows "Not set".
 function Field({
@@ -34,7 +35,10 @@ export default function ApplicationFields({
   return (
     // One column on a phone, terms beside definitions from sm up.
     <dl className="grid gap-x-4 sm:grid-cols-[max-content_1fr] sm:gap-y-2">
-      <Field term="Status" value={STATUS_LABELS[application.status]} />
+      <Field
+        term="Status"
+        value={<StatusBadge status={application.status} />}
+      />
       <Field
         term="Applied date"
         value={appliedDate && displayDay(appliedDate)}

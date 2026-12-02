@@ -115,6 +115,14 @@ describe("DetailPage", () => {
     expect(trashButton()).toHaveProperty("disabled", false);
   });
 
+  it("shows the status as a badge", async () => {
+    await renderLoaded();
+
+    const badge = definitionOf("Status").firstElementChild!;
+    expect(badge.textContent).toBe("Applied");
+    expect(badge.className).toContain("bg-blue-100");
+  });
+
   it("shows the notes section, headed Notes, between the quick status and the timeline", async () => {
     await renderDetail(
       jsonResponse(200, {

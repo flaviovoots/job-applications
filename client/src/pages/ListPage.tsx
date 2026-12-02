@@ -7,8 +7,9 @@ import {
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { ApplicationSummary, TrashSummary } from "../../../shared/api.js";
-import { STATUS_LABELS, WORK_MODE_LABELS } from "../../../shared/fields.js";
+import { WORK_MODE_LABELS } from "../../../shared/fields.js";
 import { apiFetch } from "../api";
+import StatusBadge from "../components/StatusBadge";
 import { purgeMessage } from "../lib/confirmText";
 import { displayDay, localDay } from "../lib/dates";
 import { sortApplications } from "../lib/listView";
@@ -48,7 +49,9 @@ function Table({ list }: { list: ApplicationSummary[] }) {
               </Link>
             </td>
             <td className="py-2 pr-3">{row.role}</td>
-            <td className="py-2 pr-3">{STATUS_LABELS[row.status]}</td>
+            <td className="py-2 pr-3">
+              <StatusBadge status={row.status} />
+            </td>
             <td className={`${wide} py-2 pr-3`}>{row.location}</td>
             <td className={`${wide} py-2 pr-3`}>
               {row.appliedDate && displayDay(row.appliedDate)}
@@ -110,7 +113,9 @@ function TrashRow({ row }: { row: TrashSummary }) {
         </Link>
       </td>
       <td className="py-2 pr-3">{row.role}</td>
-      <td className="py-2 pr-3">{STATUS_LABELS[row.status]}</td>
+      <td className="py-2 pr-3">
+        <StatusBadge status={row.status} />
+      </td>
       <td className={`${wide} py-2 pr-3`}>{localDay(row.deletedAt)}</td>
       <td className="py-2">
         {/* Stacked on a phone, side by side from sm up. */}

@@ -1531,34 +1531,34 @@ the menu.
 ### Start
 
 - [x] 0.1 Tick Stage 5's last commit point and write these steps.
-- [ ] Commit point: Stage 6 steps.
+- [x] Commit point: Stage 6 steps.
 
 ### Status badges
 
-- [ ] 1.1 Type `client/src/lib/badges.ts`: `STATUS_BADGES: Record<Status,
+- [x] 1.1 Type `client/src/lib/badges.ts`: `STATUS_BADGES: Record<Status,
       string>` with the design's seven class strings (saved `bg-slate-100
       text-slate-800`, applied `bg-blue-100 text-blue-800`, interviewing
       `bg-amber-100 text-amber-900`, offer `bg-green-100 text-green-800`,
       rejected `bg-red-100 text-red-800`, withdrawn `bg-zinc-200
       text-zinc-700`, no_response `bg-purple-100 text-purple-800`), each
       written out in full so Tailwind finds it. Run `pnpm typecheck`.
-- [ ] 1.2 `client/src/components/StatusBadge.test.tsx`, then
+- [x] 1.2 `client/src/components/StatusBadge.test.tsx`, then
       `StatusBadge.tsx`: `StatusBadge({ status }: { status: Status })` gives
       a `<span>` holding `STATUS_LABELS[status]`, with `inline-block rounded
       px-2 py-0.5 text-xs font-medium whitespace-nowrap` and
       `STATUS_BADGES[status]`. Cases: `no_response` shows "No response" with
       `bg-purple-100 text-purple-800`; the seven statuses give seven different
       class strings.
-- [ ] 1.3 `ListPage.test.tsx`, then `ListPage.tsx`: the Status cell in both
+- [x] 1.3 `ListPage.test.tsx`, then `ListPage.tsx`: the Status cell in both
       tables shows `StatusBadge`. Cases: in active mode, a No response row's
       status is a badge with `bg-purple-100`; in trash mode, an Applied row's
       is a badge with `bg-blue-100`.
-- [ ] 1.4 `DetailPage.test.tsx`, then `ApplicationFields.tsx`: the Status
+- [x] 1.4 `DetailPage.test.tsx`, then `ApplicationFields.tsx`: the Status
       definition shows `StatusBadge` in place of the label, so the detail page
       and the trash detail page both get it. Case: on the detail page, the
       Status definition holds a badge with its status's classes.
       `TrashDetailPage.test.tsx` passes unchanged.
-- [ ] 1.5 `Timeline.test.tsx`, then `Timeline.tsx`: each entry shows
+- [x] 1.5 `Timeline.test.tsx`, then `Timeline.tsx`: each entry shows
       `StatusBadge` in place of its label, and the comment's "until Stage 6
       adds StatusBadge" goes. Case: each entry's label is a badge with its
       status's classes, and the entries' text stays as it is.
