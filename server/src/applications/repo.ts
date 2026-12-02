@@ -1,5 +1,6 @@
 // The only module that calls the Application model. Every function takes
-// userId first and filters with active() (trashed() comes in Stage 5).
+// userId first and filters with active() or trashed(), so a route sees only
+// the applications its router acts on.
 import mongoose from "mongoose";
 import type { Status } from "../../../shared/fields.js";
 import type { NormalizedInput } from "./input.js";
@@ -7,6 +8,10 @@ import { Application, type NoteJson } from "./model.js";
 
 export function active(userId: string) {
   return { userId, deletedAt: null };
+}
+
+export function trashed(userId: string) {
+  return { userId, deletedAt: { $ne: null } };
 }
 
 // The ApplicationSummary fields (_id comes with any projection).
@@ -17,9 +22,22 @@ export function listActive(userId: string) {
   return Application.find(active(userId), SUMMARY);
 }
 
+// The TrashSummary rows, last trashed first.
+export function listTrashed(userId: string) {
+  return Application.find(trashed(userId), `${SUMMARY} deletedAt`).sort({
+    deletedAt: -1,
+  });
+}
+
 // A malformed id throws a CastError, which the error handler turns into 404.
 export function getActive(userId: string, id: string) {
   return Application.findOne({ ...active(userId), _id: id });
+}
+
+// Without its notes: Trash shows only enough to choose between Restore and
+// Delete forever. A malformed id throws a CastError (404), as in getActive.
+export function getTrashed(userId: string, id: string) {
+  return Application.findOne({ ...trashed(userId), _id: id }, "-notes");
 }
 
 // A new status and its history entry are one atomic update, filtered on the
@@ -49,13 +67,29 @@ export async function updateActive(
   return Application.findOneAndUpdate(filter, { $set: fields }, options);
 }
 
-// Soft delete: the document keeps its fields and history until Stage 5's
-// Delete forever. A matchedCount of 0 means not found (or already in Trash).
+// Soft delete: the document keeps its fields, notes and history until
+// Delete forever (purge). A matchedCount of 0 means not found (or already in
+// Trash).
 export function trash(userId: string, id: string) {
   return Application.updateOne(
     { ...active(userId), _id: id },
     { $set: { deletedAt: new Date() } },
   );
+}
+
+// Notes and history live in the document, so they come back as they were.
+// A matchedCount of 0 means not found (or not in Trash).
+export function restore(userId: string, id: string) {
+  return Application.updateOne(
+    { ...trashed(userId), _id: id },
+    { $set: { deletedAt: null } },
+  );
+}
+
+// Delete forever: the notes and history go with the document. Gives the
+// deleted document, or null when no trashed application matched.
+export function purge(userId: string, id: string) {
+  return Application.findOneAndDelete({ ...trashed(userId), _id: id });
 }
 
 export function create(userId: string, input: NormalizedInput) {

@@ -2,6 +2,8 @@ import type {
   ApplicationDetail,
   ApplicationSummary,
   Note,
+  TrashedDetail,
+  TrashSummary,
 } from "../../../shared/api.js";
 
 // A JSON answer with the Content-Type the server sends, for tests that mock
@@ -50,6 +52,25 @@ export function buildDetail(
     updatedAt: "2026-11-01T12:00:00.000Z",
     ...overrides,
   };
+}
+
+const DELETED_AT = "2026-11-02T12:00:00.000Z";
+
+// A Trash row as GET /api/trash sends it: buildSummary()'s fields plus
+// deletedAt.
+export function buildTrashSummary(
+  overrides: Partial<TrashSummary> = {},
+): TrashSummary {
+  return { ...buildSummary(), deletedAt: DELETED_AT, ...overrides };
+}
+
+// A trashed application as GET /api/trash/:id sends it: buildDetail()'s
+// fields without notes, plus deletedAt.
+export function buildTrashedDetail(
+  overrides: Partial<TrashedDetail> = {},
+): TrashedDetail {
+  const { notes: _notes, ...detail } = buildDetail();
+  return { ...detail, deletedAt: DELETED_AT, ...overrides };
 }
 
 // A note as the API sends it, never edited unless overrides say otherwise.

@@ -54,6 +54,26 @@ export interface ApplicationDetail extends ApplicationSummary {
   updatedAt: string;
 }
 
+// A Trash row: the summary plus when it went to Trash.
+export interface TrashSummary extends ApplicationSummary {
+  deletedAt: string;
+}
+
+// A trashed application's read-only page: no notes, since getTrashed leaves
+// them out.
+export interface TrashedDetail extends Omit<
+  ApplicationDetail,
+  "notes" | "deletedAt"
+> {
+  deletedAt: string;
+}
+
+// GET /api/export: every application, active and trashed, with live notes.
+export interface ExportFile {
+  exportedAt: string;
+  applications: ApplicationDetail[];
+}
+
 export interface ApiErrorBody {
   error: string;
   fields?: Record<string, string>;

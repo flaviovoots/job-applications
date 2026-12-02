@@ -5,6 +5,7 @@ import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import { notesRouter } from "./applications/notesRoutes.js";
 import { applicationsRouter } from "./applications/routes.js";
+import { trashRouter } from "./applications/trashRoutes.js";
 import { healthCheck } from "./http/health.js";
 import type { Config } from "./config.js";
 import type { VerifyIdToken } from "./auth/googleVerifier.js";
@@ -42,6 +43,7 @@ export function createApp({ config, logger, verifyIdToken }: AppDeps): Express {
   app.use("/api", requireAuth(getAllowlist), meRouter());
   app.use("/api/applications", applicationsRouter());
   app.use("/api/applications/:id/notes", notesRouter());
+  app.use("/api/trash", trashRouter());
   app.use(["/api", "/auth"], apiNotFound);
   app.use(
     "/assets",

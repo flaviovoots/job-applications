@@ -1255,11 +1255,11 @@ the detail page (3.6); trash rows show Company, Role, Status, Deleted (from
 ### Start
 
 - [x] 0.1 Tick Stage 4b's last commit point and write these steps.
-- [ ] Commit point: Stage 5 steps.
+- [x] Commit point: Stage 5 steps.
 
 ### Shared
 
-- [ ] 1.1 Type `shared/api.ts`: `TrashSummary` (`ApplicationSummary` plus
+- [x] 1.1 Type `shared/api.ts`: `TrashSummary` (`ApplicationSummary` plus
       `deletedAt: string`), `TrashedDetail` (`ApplicationDetail` without
       `notes`, with `deletedAt: string`) and `ExportFile`
       (`{ exportedAt: string; applications: ApplicationDetail[] }`). In
@@ -1272,7 +1272,7 @@ the detail page (3.6); trash rows show Company, Role, Status, Deleted (from
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 2.1 First move `SUMMARY_KEYS` and `DETAIL_KEYS` from
+- [x] 2.1 First move `SUMMARY_KEYS` and `DETAIL_KEYS` from
       `applications.test.ts` to `server/test/helpers.ts` (`pnpm test` stays
       green). Then `server/test/trash.test.ts` (signed in as Alice, with
       `Date` faked as in `notes.test.ts`): with three applications, two of
@@ -1286,14 +1286,14 @@ Each step: write the test, watch it fail, then make it pass.
       `deletedAt` newest first) and `trashRouter()` in
       `server/src/applications/trashRoutes.ts` with `GET /`, mounted by
       `createApp` on `/api/trash` after `requireAuth`.
-- [ ] 2.2 `trash.test.ts`: `GET /api/trash/:id` on a trashed application with
+- [x] 2.2 `trash.test.ts`: `GET /api/trash/:id` on a trashed application with
       a note gives 200 with exactly `DETAIL_KEYS` without `notes`, and
       `deletedAt` set; an active id, an id that matches nothing and a
       malformed id each give 404. This brings in `getTrashed(userId, id)`
       (`findOne` on `trashed(userId)` plus `_id`, with a projection that
       leaves out `notes`; the `toJSON` transform already skips notes it
       doesn't get) and `GET /:id`.
-- [ ] 2.3 `trash.test.ts`: `POST /api/trash/:id/restore` with `{}` gives 204;
+- [x] 2.3 `trash.test.ts`: `POST /api/trash/:id/restore` with `{}` gives 204;
       after it, the application is back in `GET /api/applications` and gone
       from `GET /api/trash`, and its detail has `deletedAt: null` and the
       same notes and `statusHistory` as before it went to Trash (no new
@@ -1302,7 +1302,7 @@ Each step: write the test, watch it fail, then make it pass.
       (`updateOne` on `trashed(userId)` plus `_id`, with
       `$set: { deletedAt: null }`; the route turns a `matchedCount` of 0 into
       a 404) and `POST /:id/restore`.
-- [ ] 2.4 `trash.test.ts`, in a `describe` whose app logs to
+- [x] 2.4 `trash.test.ts`, in a `describe` whose app logs to
       `captureStream()`, as in `auth.test.ts`'s sign-in logs:
       `DELETE /api/trash/:id` on a trashed application with two notes, one of
       them deleted, gives 204; after it, no document has that id (read

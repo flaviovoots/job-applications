@@ -15,9 +15,11 @@ import { Application } from "../src/applications/model.js";
 import {
   buildInput,
   connectTestDb,
+  DETAIL_KEYS,
   disconnectTestDb,
   makeTestApp,
   signIn,
+  SUMMARY_KEYS,
 } from "./helpers.js";
 
 let app: Express;
@@ -32,30 +34,6 @@ beforeEach(async () => {
   await Application.deleteMany({});
   ({ app } = makeTestApp());
 });
-
-const SUMMARY_KEYS = [
-  "id",
-  "company",
-  "role",
-  "status",
-  "appliedDate",
-  "location",
-  "workMode",
-  "salaryRange",
-  "nextStep",
-  "createdAt",
-].sort();
-
-const DETAIL_KEYS = [
-  ...SUMMARY_KEYS,
-  "jobUrl",
-  "jobDescription",
-  "coverLetter",
-  "statusHistory",
-  "notes",
-  "deletedAt",
-  "updatedAt",
-].sort();
 
 const requestId = expect.stringMatching(/^[0-9a-f-]{36}$/);
 const isoDate = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);

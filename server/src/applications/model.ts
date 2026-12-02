@@ -115,7 +115,7 @@ const applicationSchema = new mongoose.Schema(
         delete ret.userId;
         ret.appliedDate =
           ret.appliedDate instanceof Date ? formatDay(ret.appliedDate) : null;
-        // A list row's projection leaves notes out.
+        // A list row's and a trashed detail's projections leave notes out.
         if (Array.isArray(ret.notes)) {
           ret.notes = toNotes(ret.notes as StoredNote[]);
         }

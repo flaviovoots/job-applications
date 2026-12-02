@@ -95,6 +95,32 @@ export function captureStream() {
   return { lines, stream };
 }
 
+// The exact keys of ApplicationSummary and ApplicationDetail as the API sends
+// them, sorted, to compare with Object.keys(body).sort().
+export const SUMMARY_KEYS = [
+  "id",
+  "company",
+  "role",
+  "status",
+  "appliedDate",
+  "location",
+  "workMode",
+  "salaryRange",
+  "nextStep",
+  "createdAt",
+].sort();
+
+export const DETAIL_KEYS = [
+  ...SUMMARY_KEYS,
+  "jobUrl",
+  "jobDescription",
+  "coverLetter",
+  "statusHistory",
+  "notes",
+  "deletedAt",
+  "updatedAt",
+].sort();
+
 // A valid ApplicationInput with every field filled.
 export function buildInput(
   overrides: Partial<ApplicationInput> = {},
