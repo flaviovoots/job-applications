@@ -1641,11 +1641,11 @@ the menu.
       shows only closed rows (`?status=closed`); clicking Company sorts A to Z
       (`?sort=company&dir=asc`), and clicking it again Z to A; clicking
       Applied first sorts newest first (`dir=desc`).
-- [ ] Commit point: search, filter and sort.
+- [x] Commit point: search, filter and sort.
 
 ### Autocomplete
 
-- [ ] 3.1 `client/src/lib/distinctValues.test.ts`, then `distinctValues.ts`:
+- [x] 3.1 `client/src/lib/distinctValues.test.ts`, then `distinctValues.ts`:
       `distinctValues(list: readonly ApplicationSummary[], field: "company" |
       "role" | "location"): string[]`. It trims each value, drops blanks and
       `null`, keeps one value per lower-cased spelling (the one from the row
@@ -1653,15 +1653,18 @@ the menu.
       `Google` (oldest), `google ` and `GOOGLE` (newest) give one entry,
       `GOOGLE`; blanks and `null` locations are dropped; `Zeta`, `Örsted` and
       `acme` come out as `acme`, `Örsted`, `Zeta`.
-- [ ] 3.2 `ApplicationFormPage.test.tsx`, then `ApplicationFormPage.tsx`:
+- [x] 3.2 `ApplicationFormPage.test.tsx`, then `ApplicationFormPage.tsx`:
       `ApplicationForm` loads `['applications']` from `GET /api/applications`,
       as the list does, so in edit mode it asks after the detail has loaded.
       Company, Role and Location get `list="company-options"`,
       `"role-options"` and `"location-options"`, each with a `<datalist>` of
       `distinctValues` over the loaded rows. With the form asking for the
-      list, `renderForm` and `renderEdit` queue `jsonResponse(200, [])` for it
-      after their current answers, and the indexes into
-      `fetchSpy.mock.calls` and the call counts after it move up by one.
+      list, `renderForm`, `renderLoaded` (not `renderEdit`, whose 404 and
+      failure tests never open the form) and the test whose Try again opens
+      the form queue `jsonResponse(200, [])` for it; a saved edit refetches
+      it before the detail, so that test queues `[]` between its two
+      answers; and the indexes into `fetchSpy.mock.calls` and the call counts
+      after it move up by one.
       Case: with the list answering `Google` (older) and `GOOGLE` (newer),
       both with role `Engineer` and location `Lisbon`, and `Acme`, the
       company input's `list` names a `<datalist>` holding `Acme` and

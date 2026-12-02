@@ -2,7 +2,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { renderWithProviders } from "../test/render";
-import { buildDetail, jsonResponse, notSignedIn } from "../test/responses";
+import {
+  buildDetail,
+  buildSummary,
+  jsonResponse,
+  notSignedIn,
+} from "../test/responses";
 
 const email = "alice@example.com";
 
@@ -43,17 +48,25 @@ function saveButton() {
   return screen.getByRole("button", { name: "Save" });
 }
 
+// The values the <datalist> a field's list attribute names suggests.
+function suggestions(label: string) {
+  const list = (field(label) as HTMLInputElement).list;
+  return list ? [...list.options].map((option) => option.value) : [];
+}
+
 // The text of the element a field's aria-describedby points at.
 function messageUnder(label: string) {
   const id = field(label).getAttribute("aria-describedby");
   return id === null ? null : document.getElementById(id)?.textContent;
 }
 
-// Each test queues fetch answers after GET /api/me's 200.
+// GET /api/me answers 200, then the form's GET /api/applications, for the
+// suggestions, answers []. Each test queues fetch answers after those.
 async function renderForm() {
   const fetchSpy = vi
     .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(jsonResponse(200, { email }));
+    .mockResolvedValueOnce(jsonResponse(200, { email }))
+    .mockResolvedValueOnce(jsonResponse(200, []));
   renderWithProviders(<App />, { url: "/applications/new" });
   await screen.findByRole("heading", { level: 1, name: "New application" });
   return fetchSpy;
@@ -85,6 +98,39 @@ describe("ApplicationFormPage", () => {
     expect(form.querySelector("[maxlength], [required], [pattern]")).toBeNull();
   });
 
+  it("suggests the distinct companies, roles and locations", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse(200, { email }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, [
+          buildSummary({
+            id: "older",
+            company: "Google",
+            location: "Lisbon",
+            createdAt: "2026-11-01T10:00:00.000Z",
+          }),
+          buildSummary({
+            id: "newer",
+            company: "GOOGLE",
+            location: "Lisbon",
+            createdAt: "2026-11-02T10:00:00.000Z",
+          }),
+          buildSummary({ id: "acme", company: "Acme" }),
+        ]),
+      );
+    renderWithProviders(<App />, { url: "/applications/new" });
+
+    await waitFor(() =>
+      expect(suggestions("Company")).toEqual(["Acme", "GOOGLE"]),
+    );
+    expect(fetchSpy.mock.calls[1][0]).toBe("/api/applications");
+    expect(field("Company").getAttribute("list")).toBe("company-options");
+    // buildSummary gives every row the role Engineer.
+    expect(suggestions("Role")).toEqual(["Engineer"]);
+    expect(suggestions("Location")).toEqual(["Lisbon"]);
+  });
+
   it("counts the job description after bullet cleanup", async () => {
     await renderForm();
 
@@ -105,7 +151,7 @@ describe("ApplicationFormPage", () => {
     fireEvent.click(saveButton());
 
     await screen.findByRole("heading", { level: 1, name: "Applications" });
-    const [path, init] = fetchSpy.mock.calls[1];
+    const [path, init] = fetchSpy.mock.calls[2];
     expect(path).toBe("/api/applications");
     expect(init?.method).toBe("POST");
     expect(JSON.parse(init?.body as string)).toEqual({
@@ -178,7 +224,7 @@ describe("ApplicationFormPage", () => {
     await waitFor(() => expect(saveButton()).toHaveProperty("disabled", true));
     fireEvent.click(saveButton());
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 
   describe("applied date rule", () => {
@@ -248,8 +294,10 @@ describe("ApplicationFormPage", () => {
       return fetchSpy;
     }
 
+    // Once the form opens, its GET /api/applications answers [].
     async function renderLoaded() {
       const fetchSpy = await renderEdit(jsonResponse(200, stored));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(200, []));
       await screen.findByRole("heading", {
         level: 1,
         name: "Edit application",
@@ -286,8 +334,10 @@ describe("ApplicationFormPage", () => {
     it("sends only the changed field, then shows the detail page", async () => {
       const fetchSpy = await renderLoaded();
       const updated = { ...stored, location: "Lisbon" };
+      // The PATCH, then the refetches of the form's two queries.
       fetchSpy
         .mockResolvedValueOnce(jsonResponse(200, updated))
+        .mockResolvedValueOnce(jsonResponse(200, []))
         .mockResolvedValueOnce(jsonResponse(200, updated));
       fireEvent.change(field("Location"), { target: { value: "Lisbon" } });
 
@@ -295,7 +345,7 @@ describe("ApplicationFormPage", () => {
 
       // The detail page shows the refetched value.
       await screen.findByText("Lisbon", { selector: "dd" });
-      const [path, init] = fetchSpy.mock.calls[2];
+      const [path, init] = fetchSpy.mock.calls[3];
       expect(path).toBe("/api/applications/app-1");
       expect(init?.method).toBe("PATCH");
       expect(JSON.parse(init?.body as string)).toEqual({ location: "Lisbon" });
@@ -311,7 +361,7 @@ describe("ApplicationFormPage", () => {
       // The detail page's refetch of its stale query is the only request.
       expect(
         fetchSpy.mock.calls
-          .slice(2)
+          .slice(3)
           .map(([path, init]) => [path, init?.method]),
       ).toEqual([["/api/applications/app-1", "GET"]]);
     });
@@ -324,7 +374,7 @@ describe("ApplicationFormPage", () => {
       fireEvent.click(saveButton());
 
       await screen.findByRole("status");
-      expect(fetchSpy.mock.calls[2][1]?.method).toBe("PATCH");
+      expect(fetchSpy.mock.calls[3][1]?.method).toBe("PATCH");
       expectEveryFieldKept();
     });
 
@@ -345,7 +395,9 @@ describe("ApplicationFormPage", () => {
           requestId: "req-1",
         }),
       );
-      fetchSpy.mockResolvedValueOnce(jsonResponse(200, stored));
+      fetchSpy
+        .mockResolvedValueOnce(jsonResponse(200, stored))
+        .mockResolvedValueOnce(jsonResponse(200, []));
 
       expect((await screen.findByRole("alert")).textContent).toBe(
         "Something went wrong",

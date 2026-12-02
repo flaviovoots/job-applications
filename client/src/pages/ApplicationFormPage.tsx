@@ -9,6 +9,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import type {
   ApplicationDetail,
   ApplicationInput,
+  ApplicationSummary,
 } from "../../../shared/api.js";
 import { cleanBullets } from "../../../shared/bullets.js";
 import {
@@ -26,6 +27,7 @@ import { ApiError, apiFetch } from "../api";
 import CharCounter from "../components/CharCounter";
 import { nextAppliedDate } from "../lib/appliedDateRule";
 import { todayLocal } from "../lib/dates";
+import { distinctValues } from "../lib/distinctValues";
 import NotFoundPage from "./NotFoundPage";
 
 type Values = Record<WritableField, string>;
@@ -86,6 +88,13 @@ function ApplicationForm({ id, initial }: { id?: string; initial: Values }) {
   const navigate = useNavigate();
   const backTo = id === undefined ? "/" : `/applications/${id}`;
 
+  // The list's rows, for the suggestions. While they load, or if the request
+  // fails, there are none, and the form works as before.
+  const { data: rows = [] } = useQuery({
+    queryKey: ["applications"],
+    queryFn: () => apiFetch<ApplicationSummary[]>("/api/applications"),
+  });
+
   // A failed save never navigates or resets the form; the user saves again.
   const save = useMutation({
     mutationFn: (body: Partial<ApplicationInput>) =>
@@ -143,6 +152,21 @@ function ApplicationForm({ id, initial }: { id?: string; initial: Values }) {
     }));
   }
 
+  // A text input with a <datalist> of the values the applications hold in
+  // that field.
+  function suggested(name: "company" | "role" | "location") {
+    return (
+      <>
+        <input {...control(name)} list={`${name}-options`} />
+        <datalist id={`${name}-options`}>
+          {distinctValues(rows, name).map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
+      </>
+    );
+  }
+
   // A label, the control (children), and the field's message under it.
   function field(name: WritableField, label: string, children: ReactNode) {
     const message = fieldMessages?.[name];
@@ -181,8 +205,8 @@ function ApplicationForm({ id, initial }: { id?: string; initial: Values }) {
       {/* noValidate, and no maxLength, required or pattern: the server's 400
           is what the user sees. */}
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-        {field("company", "Company", <input {...control("company")} />)}
-        {field("role", "Role", <input {...control("role")} />)}
+        {field("company", "Company", suggested("company"))}
+        {field("role", "Role", suggested("role"))}
         {field(
           "status",
           "Status",
@@ -204,7 +228,7 @@ function ApplicationForm({ id, initial }: { id?: string; initial: Values }) {
           "Job URL",
           <input type="url" {...control("jobUrl")} />,
         )}
-        {field("location", "Location", <input {...control("location")} />)}
+        {field("location", "Location", suggested("location"))}
         {field(
           "salaryRange",
           "Salary range",
