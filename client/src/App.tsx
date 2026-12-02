@@ -1,11 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, Route, Routes } from "react-router";
 import SignedOutBanner from "./components/SignedOutBanner";
+import { todayLocal } from "./lib/dates";
 import ApplicationFormPage from "./pages/ApplicationFormPage";
 import DetailPage from "./pages/DetailPage";
 import ListPage from "./pages/ListPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import SignInPage from "./pages/SignInPage";
+import TrashDetailPage from "./pages/TrashDetailPage";
 import { signOut, useSession } from "./session";
 
 function Header({ email }: { email: string }) {
@@ -22,6 +24,20 @@ function Header({ email }: { email: string }) {
         <Link to="/applications/new" className="text-sm underline">
           New
         </Link>
+        <Link to="/trash" className="text-sm underline">
+          Trash
+        </Link>
+        {/* A plain link: the browser saves the server's file. The date is
+            read on each render, and the header renders again whenever
+            ['me'] refetches on window focus, so a tab left open overnight
+            gets the new day. */}
+        <a
+          href={`/api/export?date=${todayLocal()}`}
+          download
+          className="text-sm underline"
+        >
+          Export
+        </a>
         <span className="text-sm text-gray-700">{email}</span>
         <button
           type="button"
@@ -94,6 +110,7 @@ export default function App() {
             element={<ApplicationFormPage />}
           />
           <Route path="/trash" element={<ListPage mode="trash" />} />
+          <Route path="/trash/:id" element={<TrashDetailPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

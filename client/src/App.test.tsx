@@ -57,6 +57,7 @@ function expectAbove(first: Element, second: Element) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -97,6 +98,48 @@ describe("App", () => {
       within(header()).getByRole("link", { name }).getAttribute("href");
     expect(link("Job Applications Tracker")).toBe("/");
     expect(link("New")).toBe("/applications/new");
+  });
+
+  // 03:00 UTC on the 15th is still the 14th in New York.
+  it("links Export to a download named with today's local date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T03:00:00.000Z"));
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse(200, { email }))
+      .mockResolvedValueOnce(emptyList());
+
+    await renderSignedIn();
+
+    const exportLink = within(header()).getByRole("link", { name: "Export" });
+    expect(exportLink.getAttribute("href")).toBe("/api/export?date=2026-11-14");
+    expect(exportLink.hasAttribute("download")).toBe(true);
+  });
+
+  it("puts Trash and Export between New and the email, and Trash shows the Trash heading", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse(200, { email }))
+      .mockResolvedValueOnce(emptyList())
+      .mockResolvedValueOnce(emptyList());
+
+    await renderSignedIn();
+
+    expect(
+      within(header())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Job Applications Tracker", "New", "Trash", "Export"]);
+    expectAbove(
+      within(header()).getByRole("link", { name: "Export" }),
+      within(header()).getByText(email),
+    );
+
+    fireEvent.click(within(header()).getByRole("link", { name: "Trash" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Trash" }),
+    ).toBeTruthy();
+    expect(fetchSpy.mock.calls[2][0]).toBe("/api/trash");
   });
 
   it("shows Not found at an unknown URL", async () => {

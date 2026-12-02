@@ -1392,13 +1392,13 @@ Each step: write the test, watch it fail, then make it pass.
       `Delete "Acme – Engineer" forever? This can't be undone.`; a confirmed
       one sends the DELETE and invalidates both keys; both buttons are
       disabled while the POST is pending.
-- [ ] Commit point: trash list.
-- [ ] 3.5 Move the detail page's `<dl>` and its `Field` into
+- [x] Commit point: trash list.
+- [x] 3.5 Move the detail page's `<dl>` and its `Field` into
       `client/src/components/ApplicationFields.tsx`:
       `ApplicationFields({ application })`, typed so that both
       `ApplicationDetail` and `TrashedDetail` fit. `DetailPage.tsx` renders
       it in the same place, and `DetailPage.test.tsx` passes unchanged.
-- [ ] 3.6 `client/src/pages/TrashDetailPage.test.tsx`, then
+- [x] 3.6 `client/src/pages/TrashDetailPage.test.tsx`, then
       `TrashDetailPage.tsx`, rendered through `App` at `/trash/:id` with
       `GET /api/me` answering 200; `App.tsx` gains the route. It loads
       `['trash', id]` from `GET /api/trash/:id` and shows the company as the
@@ -1419,7 +1419,7 @@ Each step: write the test, watch it fail, then make it pass.
       Delete forever sends no request, and the confirm text names the
       company and role; a confirmed one shows the Trash heading; a 404 shows
       "Not found".
-- [ ] 3.7 `App.test.tsx`, then `App.tsx`: between New and the email, the
+- [x] 3.7 `App.test.tsx`, then `App.tsx`: between New and the email, the
       header gains a "Trash" link to `/trash` and an "Export" link, a plain
       `<a href="/api/export?date=<todayLocal()>" download>`. The header
       re-renders whenever `['me']` refetches on window focus, so a tab left

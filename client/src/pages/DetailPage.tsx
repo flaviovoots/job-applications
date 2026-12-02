@@ -1,37 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { ApplicationDetail } from "../../../shared/api.js";
-import { STATUS_LABELS, WORK_MODE_LABELS } from "../../../shared/fields.js";
 import { ApiError, apiFetch } from "../api";
+import ApplicationFields from "../components/ApplicationFields";
 import NotesPanel from "../components/NotesPanel";
 import QuickStatus from "../components/QuickStatus";
 import Timeline from "../components/Timeline";
-import { displayDay } from "../lib/dates";
 import NotFoundPage from "./NotFoundPage";
 
-// One term and its definition; an empty value shows "Not set".
-function Field({
-  term,
-  value,
-  className = "",
-}: {
-  term: string;
-  value: ReactNode;
-  className?: string;
-}) {
-  return (
-    <>
-      <dt className="font-medium">{term}</dt>
-      <dd className={`mb-2 wrap-anywhere sm:mb-0 ${className}`}>
-        {value ?? <span className="text-gray-600">Not set</span>}
-      </dd>
-    </>
-  );
-}
-
 function Detail({ application }: { application: ApplicationDetail }) {
-  const { id, appliedDate, jobUrl, workMode } = application;
+  const { id, appliedDate } = application;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { hash } = useLocation();
@@ -64,46 +43,7 @@ function Detail({ application }: { application: ApplicationDetail }) {
         </h1>
         <p className="text-gray-700 wrap-anywhere">{application.role}</p>
       </div>
-      {/* One column on a phone, terms beside definitions from sm up. */}
-      <dl className="grid gap-x-4 sm:grid-cols-[max-content_1fr] sm:gap-y-2">
-        <Field term="Status" value={STATUS_LABELS[application.status]} />
-        <Field
-          term="Applied date"
-          value={appliedDate && displayDay(appliedDate)}
-        />
-        <Field
-          term="Job URL"
-          value={
-            jobUrl && (
-              <a
-                href={jobUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                {jobUrl}
-              </a>
-            )
-          }
-        />
-        <Field term="Location" value={application.location} />
-        <Field term="Salary range" value={application.salaryRange} />
-        <Field
-          term="Work mode"
-          value={workMode && WORK_MODE_LABELS[workMode]}
-        />
-        <Field term="Next step" value={application.nextStep} />
-        <Field
-          term="Job description"
-          value={application.jobDescription}
-          className="whitespace-pre-wrap"
-        />
-        <Field
-          term="Cover letter"
-          value={application.coverLetter}
-          className="whitespace-pre-wrap"
-        />
-      </dl>
+      <ApplicationFields application={application} />
       <QuickStatus
         key={`${application.status}|${appliedDate}`}
         application={application}
