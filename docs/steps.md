@@ -1609,12 +1609,12 @@ the menu.
       `company` gives `asc`, then `desc`, then `asc`; on `appliedDate` it
       gives `desc` first; switching keys starts at the new key's first-click
       direction.
-- [ ] Commit point: list view functions.
-- [ ] 2.5 Type `client/src/main.tsx`'s `BrowserRouter` and
+- [x] Commit point: list view functions.
+- [x] 2.5 Type `client/src/main.tsx`'s `BrowserRouter` and
       `renderWithProviders`' `MemoryRouter` with `useTransitions={false}`, so
       a location change renders at once and the search box can take its value
       from the URL. Run `pnpm test`.
-- [ ] 2.6 `ListPage.test.tsx`, then `ListPage.tsx`: in active mode, the rows
+- [x] 2.6 `ListPage.test.tsx`, then `ListPage.tsx`: in active mode, the rows
       come from `readListQuery(searchParams)`: searched, filtered, then
       sorted. Above the table, a toolbar (`flex flex-wrap gap-2`) holds
       `<input type="search" aria-label="Search" placeholder="Company, role or
@@ -1632,7 +1632,7 @@ the menu.
       `aria-sort="descending"`; a query that matches nothing shows the
       no-match text with the toolbar; trash mode at `/?q=zzz` shows every row
       and no search box.
-- [ ] 2.7 `ListPage.test.tsx`, then `ListPage.tsx`: each control writes the
+- [x] 2.7 `ListPage.test.tsx`, then `ListPage.tsx`: each control writes the
       URL with `setSearchParams(listSearch(next), { replace: true })`, so Back
       leaves the list instead of undoing each change. In the test, a probe
       next to `ListPage` shows `useNavigationType()` and

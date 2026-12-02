@@ -10,7 +10,9 @@ import { queryClient } from "./queryClient.ts";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      {/* Location changes render at once, not in a transition, so the list's
+          search box can take its value from the URL as the user types. */}
+      <BrowserRouter useTransitions={false}>
         <ErrorBoundary>
           <App />
         </ErrorBoundary>

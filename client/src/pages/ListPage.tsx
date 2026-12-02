@@ -5,14 +5,29 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { ApplicationSummary, TrashSummary } from "../../../shared/api.js";
-import { WORK_MODE_LABELS } from "../../../shared/fields.js";
+import {
+  STATUS_LABELS,
+  STATUSES,
+  WORK_MODE_LABELS,
+} from "../../../shared/fields.js";
 import { apiFetch } from "../api";
 import StatusBadge from "../components/StatusBadge";
 import { purgeMessage } from "../lib/confirmText";
 import { displayDay, localDay } from "../lib/dates";
-import { sortApplications } from "../lib/listView";
+import {
+  filterApplications,
+  listSearch,
+  readListQuery,
+  searchApplications,
+  sortApplications,
+  toggleSort,
+  type ListQuery,
+  type Sort,
+  type SortKey,
+  type StatusFilter,
+} from "../lib/listView";
 
 // Shown from Tailwind's sm breakpoint up; below it, company, role and status
 // fit a phone without sideways scrolling.
@@ -24,21 +39,84 @@ const wide = "hidden sm:table-cell";
 const rowLink =
   "after:absolute after:inset-0 after:outline-blue-600 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
 
-function Table({ list }: { list: ApplicationSummary[] }) {
+const ARROWS = { asc: "↑", desc: "↓" } as const;
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+// A sortable column's header: a button with the column's name. On the sorted
+// column, the button also shows an arrow, hidden from screen readers, and
+// the header's aria-sort gives the direction.
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSort,
+  className,
+}: {
+  column: SortKey;
+  label: string;
+  sort: Sort | null;
+  onSort: (column: SortKey) => void;
+  className: string;
+}) {
+  const dir = sort?.key === column ? sort.dir : null;
+  return (
+    <th className={className} aria-sort={dir ? ARIA_SORT[dir] : undefined}>
+      <button type="button" onClick={() => onSort(column)}>
+        {label}
+        {dir && <span aria-hidden="true"> {ARROWS[dir]}</span>}
+      </button>
+    </th>
+  );
+}
+
+// The rows in the order given: ActiveTable has searched, filtered and
+// sorted them.
+function Table({
+  rows,
+  sort,
+  onSort,
+}: {
+  rows: ApplicationSummary[];
+  sort: Sort | null;
+  onSort: (column: SortKey) => void;
+}) {
+  // What every sortable header shares.
+  const sortable = { sort, onSort };
+
   return (
     <table className="w-full text-left text-sm wrap-anywhere">
       <thead className="border-b border-gray-300">
         <tr>
-          <th className="py-2 pr-3">Company</th>
-          <th className="py-2 pr-3">Role</th>
-          <th className="py-2 pr-3">Status</th>
+          <SortHeader
+            column="company"
+            label="Company"
+            {...sortable}
+            className="py-2 pr-3"
+          />
+          <SortHeader
+            column="role"
+            label="Role"
+            {...sortable}
+            className="py-2 pr-3"
+          />
+          <SortHeader
+            column="status"
+            label="Status"
+            {...sortable}
+            className="py-2 pr-3"
+          />
           <th className={`${wide} py-2 pr-3`}>Location</th>
-          <th className={`${wide} py-2 pr-3`}>Applied</th>
+          <SortHeader
+            column="appliedDate"
+            label="Applied"
+            {...sortable}
+            className={`${wide} py-2 pr-3`}
+          />
           <th className={`${wide} py-2`}>Work mode</th>
         </tr>
       </thead>
       <tbody>
-        {sortApplications(list).map((row) => (
+        {rows.map((row) => (
           <tr
             key={row.id}
             className="relative border-b border-gray-200 hover:bg-gray-50"
@@ -204,6 +282,64 @@ function ListBody<T>({
   return <p>Loading…</p>;
 }
 
+const control = "rounded border border-gray-300 px-2 py-1";
+
+// The search box, the status filter and the table, with the rows the URL
+// query lets through. Shown once there is at least one application.
+function ActiveTable({ list }: { list: ApplicationSummary[] }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = readListQuery(searchParams);
+  const rows = sortApplications(
+    filterApplications(searchApplications(list, query.q), query.status),
+    query.sort,
+  );
+
+  // Each change replaces the history entry, so Back leaves the list instead
+  // of undoing it.
+  function update(change: Partial<ListQuery>) {
+    setSearchParams(listSearch({ ...query, ...change }), { replace: true });
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <input
+          type="search"
+          aria-label="Search"
+          placeholder="Company, role or location"
+          value={query.q}
+          onChange={(e) => update({ q: e.target.value })}
+          className={`min-w-0 flex-1 ${control}`}
+        />
+        <select
+          aria-label="Status filter"
+          value={query.status}
+          onChange={(e) => update({ status: e.target.value as StatusFilter })}
+          className={control}
+        >
+          <option value="all">All statuses</option>
+          <option value="open">Open</option>
+          <option value="closed">Closed</option>
+          {STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {STATUS_LABELS[status]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {rows.length > 0 ? (
+        <Table
+          rows={rows}
+          sort={query.sort}
+          onSort={(column) => update({ sort: toggleSort(query.sort, column) })}
+        />
+      ) : (
+        <p>No applications match your filters.</p>
+      )}
+    </>
+  );
+}
+
 function ActiveList() {
   const query = useQuery({
     queryKey: ["applications"],
@@ -224,7 +360,7 @@ function ActiveList() {
       <ListBody
         query={query}
         empty="No job applications yet. Add one to get started."
-        table={(list) => <Table list={list} />}
+        table={(list) => <ActiveTable list={list} />}
       />
     </div>
   );

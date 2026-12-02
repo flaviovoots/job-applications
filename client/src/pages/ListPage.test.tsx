@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation, useNavigationType } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../queryClient";
 import { renderWithProviders } from "../test/render";
@@ -167,6 +168,146 @@ describe("ListPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Acme")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("ListPage search, filter and sort", () => {
+  // Three rows hold "sao" once accents are stripped; Saoirse is closed.
+  const searchable = [
+    buildSummary({ id: "sp", company: "São Paulo Tech" }),
+    buildSummary({
+      id: "sb",
+      company: "Sao Bento Bank",
+      status: "applied",
+      appliedDate: "2026-11-01",
+    }),
+    buildSummary({ id: "sr", company: "Saoirse Ltd", status: "rejected" }),
+    buildSummary({ id: "acme", company: "Acme", status: "interviewing" }),
+  ];
+
+  // Next to the list: how the last navigation happened and the query it
+  // left, as text.
+  function Probe() {
+    const type = useNavigationType();
+    const { search } = useLocation();
+    return <p>{`${type} ${search}`}</p>;
+  }
+
+  async function renderAt(url = "/") {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, searchable),
+    );
+    renderWithProviders(
+      <>
+        <ListPage />
+        <Probe />
+      </>,
+      { url },
+    );
+    await screen.findByRole("searchbox", { name: "Search" });
+  }
+
+  function companies() {
+    return bodyRows().map((row) => row.cells[0].textContent);
+  }
+
+  it("shows the rows the URL query lets through, in its order, with the controls set to it", async () => {
+    await renderAt("/?q=sao&status=open&sort=company&dir=desc");
+
+    expect(bodyRows().map((row) => row.cells[0].textContent)).toEqual([
+      "São Paulo Tech",
+      "Sao Bento Bank",
+    ]);
+    expect(
+      screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value,
+    ).toBe("sao");
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", {
+        name: "Status filter",
+      }).value,
+    ).toBe("open");
+    const headers = ["Company", "Role", "Status", "Applied"].map((name) =>
+      screen.getByRole("columnheader", { name }).getAttribute("aria-sort"),
+    );
+    expect(headers).toEqual(["descending", null, null, null]);
+  });
+
+  it("shows the no-match text, with the toolbar, when no row matches", async () => {
+    await renderAt("/?q=zzz");
+
+    expect(
+      screen.getByText("No applications match your filters."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Status filter" }),
+    ).toBeTruthy();
+  });
+
+  it("searches as the user types, replacing the history entry", async () => {
+    await renderAt();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+      target: { value: "acme" },
+    });
+
+    expect(companies()).toEqual(["Acme"]);
+    expect(screen.getByText("REPLACE ?q=acme")).toBeTruthy();
+  });
+
+  it("filters on the chosen status", async () => {
+    await renderAt();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Status filter" }), {
+      target: { value: "closed" },
+    });
+
+    expect(companies()).toEqual(["Saoirse Ltd"]);
+    expect(screen.getByText("REPLACE ?status=closed")).toBeTruthy();
+  });
+
+  it("sorts by company A to Z, then Z to A on the next click", async () => {
+    await renderAt();
+    const company = screen.getByRole("button", { name: "Company" });
+
+    fireEvent.click(company);
+
+    const aToZ = ["Acme", "Sao Bento Bank", "São Paulo Tech", "Saoirse Ltd"];
+    expect(companies()).toEqual(aToZ);
+    expect(screen.getByText("REPLACE ?sort=company&dir=asc")).toBeTruthy();
+
+    fireEvent.click(company);
+
+    expect(companies()).toEqual(aToZ.toReversed());
+    expect(screen.getByText("REPLACE ?sort=company&dir=desc")).toBeTruthy();
+  });
+
+  it("sorts by applied date newest first on the first click", async () => {
+    await renderAt();
+
+    fireEvent.click(screen.getByRole("button", { name: "Applied" }));
+
+    expect(screen.getByText("REPLACE ?sort=appliedDate&dir=desc")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("columnheader", { name: "Applied" })
+        .getAttribute("aria-sort"),
+    ).toBe("descending");
+  });
+
+  it("reads no query in trash mode, which has no toolbar", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, [
+        buildTrashSummary({ id: "a", company: "Acme" }),
+        buildTrashSummary({ id: "g", company: "Globex" }),
+      ]),
+    );
+
+    renderWithProviders(<ListPage mode="trash" />, { url: "/?q=zzz" });
+
+    await screen.findByText("Acme");
+    expect(bodyRows()).toHaveLength(2);
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 });
 
