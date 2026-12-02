@@ -1231,7 +1231,10 @@ trashed application always has one, and the export type is `ExportFile`
 (1.1); `SUMMARY_KEYS` and `DETAIL_KEYS` move from `applications.test.ts` to
 `server/test/helpers.ts`, so the trash and export tests share them (2.1); the
 server sorts the trash list, and trash mode renders it in the order it gets
-it (2.1, 3.3); `application.purged`'s `notes` counts every stored note,
+it (2.1, 3.3); `ListPage` splits into `ActiveList` and `TrashList`, which
+share a `ListBody<T>` for the loading, failure, empty and table states, and
+trash mode has its own `TrashTable`, with no sort (3.3);
+`application.purged`'s `notes` counts every stored note,
 deleted ones included, since the purge removes them all (2.4); `exportAll`
 filters on `{ userId }` alone, the one repo function that uses neither
 `active()` nor `trashed()` (2.5); the export uses `date` when `parseDay()`
@@ -1245,11 +1248,21 @@ is checked in `crossUser.test.ts` only, with the other cross-user cases
 `['applications']` (plus `['application', id]` after a restore from the
 trash detail page, which first removes `['trash', id]`, as Move to Trash
 does with `['application', id]`), and Move to Trash now also invalidates
-`['trash']` (3.2, 3.4, 3.6); both Trash actions are disabled while either
-request is pending (3.4, 3.6); the detail page's `<dl>` moves into
-`ApplicationFields`, which the trash detail page shares (3.5); the trash
-detail page says "In Trash since <date>" under the role, since nothing else
-tells it apart from the detail page (3.6); trash rows show Company, Role,
+`['trash']` (3.2, 3.4, 3.6); after either action, the trash detail page's
+`leftTrash()` removes `['trash', id]` before it invalidates `['trash']`,
+which would otherwise match it and load it again, getting a 404 (3.6); both
+Trash actions are disabled while either request is pending (3.4, 3.6); on a
+Trash row and on the trash detail page, starting Restore or Delete forever
+clears the other's failure, so the latest one shows (3.4, 3.6); beyond the
+listed cases, 3.4 and 3.6 each test that a failure shows its message, and
+3.6 tests that both buttons are disabled while Delete forever is pending;
+the trash detail page's Delete forever test waits for "Trash is empty."
+before it counts fetches, since the Trash heading renders before the list's
+GET goes out (3.6); the detail page's `<dl>` moves into `ApplicationFields`,
+which the trash detail page shares, so it takes
+`ApplicationDetail | TrashedDetail` (3.5); the trash detail page says "In
+Trash since <date>" under the role, since nothing else tells it apart from
+the detail page (3.6); trash rows show Company, Role,
 Status, Deleted (from `sm` up) and the two buttons, stacked below `sm` (3.3,
 3.4); the copy is "Trash" (the header link and the trash list's `<h1>`),
 "Trash is empty.", "Deleted", "Restore", "Delete forever", "In Trash since"
@@ -1427,12 +1440,12 @@ Each step: write the test, watch it fail, then make it pass.
       `2026-11-15T03:00:00.000Z`: the Export link's `href` is
       `/api/export?date=2026-11-14`, and it has `download`; the Trash link
       shows the Trash heading.
-- [ ] Commit point: trash detail page and header links.
+- [x] Commit point: trash detail page and header links.
 
 ### Local check
 
-- [ ] 4.1 Run `pnpm check`.
-- [ ] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+- [x] 4.1 Run `pnpm check`.
+- [x] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
       `http://localhost:5173`, on an application with two notes and a status
       change: Move to Trash, then open Trash from the header (the row shows
       today's local date under Deleted); click the row on its role, not the
@@ -1448,11 +1461,11 @@ Each step: write the test, watch it fail, then make it pass.
       deleted note). Tab through Trash (the row's link, then Restore and
       Delete forever). In DevTools' responsive mode at 360 px, Trash has no
       sideways scrolling.
-- [ ] 4.3 Push `dev` and check that CI passes.
+- [x] 4.3 Push `dev` and check that CI passes.
 
 ### Deploy
 
-- [ ] 5.1 Add S5.1 to S5.5 to `docs/acceptance-checklist.md` (desktop,
+- [x] 5.1 Add S5.1 to S5.5 to `docs/acceptance-checklist.md` (desktop,
       iPhone Safari and Android Chrome).
 - [ ] Commit point: Stage 5 checklist lines.
 - [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4b's

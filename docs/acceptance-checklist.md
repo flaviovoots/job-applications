@@ -33,6 +33,11 @@ means it isn't.
 | S4b.1 | 4b | On an application with a company that says "Test", add two notes. | The newer note shows first, and each shows its local time. | yes | yes | yes |
 | S4b.2 | 4b | Edit one of them and save. | The new text shows, with "edited". | yes | yes | yes |
 | S4b.3 | 4b | Delete one and cancel the confirmation, then delete it again and confirm. Then reload. | After Cancel, the note stays. After confirming, it disappears and doesn't come back after the reload. | yes | yes | yes |
+| S5.1 | 5 | On an application with a company that says "Test", two notes and a status change, Move to Trash. Open Trash from the header, then tap its row on the role, not the company. Desktop: click it. | Desktop: the row shows today's local date under Deleted. The read-only page shows "In Trash since" today's local date, the fields and the timeline, with no notes, Edit or status control. | yes | yes | yes |
+| S5.2 | 5 | Restore it. | Its detail page, with both notes. The list shows it again. | yes | yes | yes |
+| S5.3 | 5 | Copy its URL, Move it to Trash again and open it from Trash. Delete forever and cancel, then Delete forever again and confirm. Then open the copied URL. | The confirmation names its company and role. After Cancel, the page stays. After confirming, Trash shows without it, and the copied URL shows "Not found". | yes | yes | yes |
+| S5.4 | 5 | Tap Export. Desktop: click it, then open the file. | A file named `job-applications-<today's local date>.json` downloads. Desktop: it holds the active and trashed applications with their history and live notes, no deleted note, and not the application deleted in S5.3. | yes | yes | yes |
+| S5.5 | 5 | Move a "Test" application with a status change to Trash, open it from Trash and note its timeline. Back on Trash, tap Restore on its row, then open it from the list. | After Restore, the page stays on Trash and the row goes. Its timeline on the detail page is unchanged. | yes | yes | yes |
 
 ## Run log
 
