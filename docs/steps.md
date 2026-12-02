@@ -1201,14 +1201,14 @@ Each step: write the test, watch it fail, then make it pass.
 
 - [x] 5.1 Add S4b.1 to S4b.3 to `docs/acceptance-checklist.md` (desktop,
       iPhone Safari and Android Chrome).
-- [ ] Commit point: Stage 4b checklist lines.
-- [ ] 5.2 Merge `dev` into `main` and push (this also brings Stage 4a's
+- [x] Commit point: Stage 4b checklist lines.
+- [x] 5.2 Merge `dev` into `main` and push (this also brings Stage 4a's
       results and `c5b8b0c`). Check that `/healthz` shows `main`'s SHA. No
       new environment variables.
-- [ ] 5.3 Run S4b.1 to S4b.3 on desktop, iPhone Safari and Android Chrome,
+- [x] 5.3 Run S4b.1 to S4b.3 on desktop, iPhone Safari and Android Chrome,
       with one run log row per device and browser, on an application whose
       company says "Test". S4b.3 is the check, named in the design, that
       `window.confirm()` works on both phones.
-- [ ] 5.4 Add a decision log entry: the phone confirm check (5.3) and the
+- [x] 5.4 Add a decision log entry: the phone confirm check (5.3) and the
       changes listed at the top of this stage. Tick the steps.
 - [ ] Commit point: Stage 4b results (stays on `dev` until Stage 5's merge).

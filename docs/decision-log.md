@@ -4,6 +4,78 @@ Decisions made after the
 [design](designs/job_applications_tracker_design.md), newest first. Where an
 entry differs from the design, the entry wins.
 
+## 2026-12-02: Stage 4b results and changes to the design
+
+Results of Stage 4b's production run and of the phone confirm check, and
+changes to the Stage 4b table in "Detailed Implementation Plan", made during
+the stage.
+
+### Production run
+
+- The design's Stage 4b has no manual setup and no new environment
+  variables. The merge deployed `40eeeca`, and `/healthz` showed it. The same
+  merge brought Stage 4a's results and the test-only fix `c5b8b0c` to
+  `main`.
+- S4b.1 to S4b.3 passed on the desktop in Brave, in Safari 16.0 on an iPhone
+  14 Pro and in Chrome 158.0.8127.92 on a Pixel 9 Pro XL (Android 17), on an
+  application with "Test" in the company. Its notes, the deleted ones
+  included, stay in `jobs_prod` with it until Delete forever arrives in
+  Stage 5.
+
+### Phone confirm check
+
+- The design's rule that confirmations use `window.confirm()` depends on it
+  working on both phones, which S4b.3 checks. In iPhone Safari and in
+  Android Chrome, Delete opened the browser's own dialog with "Delete this
+  note? It disappears from the app.", Cancel kept the note, and OK deleted
+  it. The rule stands.
+
+### Acceptance checklist
+
+The S4b lines differ from the design's wording in three places:
+
+- S4b.1 runs on an application with a company that says "Test", and also
+  checks that each note shows its local time.
+- S4b.2 checks the new text as well as "edited".
+- S4b.3 first cancels the confirmation (the note stays), then confirms, so
+  each phone checks both answers to `window.confirm()`.
+
+### Changes to the Stage 4b table
+
+- `disconnectTestDb()` waits for each model's `init()` before
+  `dropDatabase()`. Mongoose creates each model's collection and indexes in
+  the background on connect, and one that lands after the drop recreates the
+  database. This is a test-only fix (`c5b8b0c`), after a `helpers.test.ts`
+  failure in CI on `59e021f`, and it went on `dev` before the Stage 4b work.
+- The note body checks live in `notesRoutes.ts` (`readNoteBody`), with
+  `normalizeInput`'s shape and messages: 400 "Check the fields", with
+  `fields.body` set to "Required" (missing, or empty after trimming), "Must
+  be text" or "At most 2,000 characters" (counted after trimming). Any other
+  key gets "Not allowed", and a body that isn't a JSON object gives "Invalid
+  request body".
+- The notes subschema keeps only `required` on `body`, since the note routes
+  are the only way a note is written.
+- A note id in upper-case hex is accepted, since the query casts any hex
+  case, and `pickNote` compares ids in lower case. Before that, an upper-case
+  id saved the edit and then answered 404.
+- The server sorts the notes, and `NotesPanel` renders them in the order it
+  gets them.
+- Save on an unchanged edit compares the trimmed text with the stored body,
+  as the server would store it.
+- `setup.ts` stubs `window.confirm` before each test with
+  `vi.fn(() => true)`, and a test that cancels sets its return to `false`.
+- For `#notes`, `focus()` on the notes section also scrolls it into view, so
+  there is no `scrollIntoView`. The section has `focus:outline-none`, since
+  the browser drew a focus ring around the whole section (`4eb06cb`, after
+  the local check).
+- A note change bumps the application's `updatedAt`, so the detail page keys
+  `QuickStatus` on the stored status and applied date instead of
+  `updatedAt`. A note change no longer resets a status that was picked but
+  not saved.
+- The copy is "Notes" (the section's `<h2>`), "New note" and "Add note", "No
+  notes yet.", "Edit" and "Delete" on each note, "Edit note", "Save" and
+  "Cancel" in the inline editor, and "edited".
+
 ## 2026-11-28: Stage 4a results and changes to the design
 
 Results of the phone runs carried over from Stages 2 and 3, Stage 4a's
