@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useLocation, useNavigationType } from "react-router";
+import { Route, Routes, useLocation, useNavigationType } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../queryClient";
 import { renderWithProviders } from "../test/render";
@@ -451,5 +451,180 @@ describe("ListPage in trash mode", () => {
     const alert = await within(bodyRows()[0]).findByRole("alert");
     expect(alert.textContent).toBe("Something went wrong");
     expect(button("Restore")).toHaveProperty("disabled", false);
+  });
+});
+
+describe("ListPage row menu", () => {
+  // Each test queues the answers after the list's.
+  async function renderList() {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse(200, unsorted));
+    renderWithProviders(<ListPage />);
+    await screen.findByText("Initech");
+    return fetchSpy;
+  }
+
+  // Any page but the list shows its path and hash.
+  function PathProbe() {
+    const { pathname, hash } = useLocation();
+    return <p>{`${pathname}${hash}`}</p>;
+  }
+
+  // Initech's menu, open.
+  function openMenu() {
+    fireEvent.contextMenu(rowLink("Initech"), { clientX: 100, clientY: 200 });
+  }
+
+  function rowLink(company: string) {
+    return screen.getByRole("link", { name: company });
+  }
+
+  function menuFor(company: string) {
+    return screen.queryByRole("list", { name: `Actions for ${company}` });
+  }
+
+  // The element showPopover() was called on: the open menu's popover.
+  function shownPopover() {
+    return vi.mocked(HTMLElement.prototype.showPopover).mock
+      .contexts[0] as HTMLElement;
+  }
+
+  it("opens on a right-click, with four buttons and focus on View", async () => {
+    await renderList();
+
+    const notPrevented = fireEvent.contextMenu(rowLink("Initech"), {
+      clientX: 100,
+      clientY: 200,
+    });
+
+    expect(notPrevented).toBe(false);
+    expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+    expect(shownPopover().getAttribute("popover")).toBe("auto");
+    const items = within(menuFor("Initech")!).getAllByRole("button");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "View",
+      "Edit",
+      "Notes",
+      "Move to Trash",
+    ]);
+    expect(document.activeElement).toBe(items[0]);
+  });
+
+  it("goes when the browser closes it, and focus goes back to the row's link", async () => {
+    await renderList();
+    fireEvent.contextMenu(rowLink("Initech"), { clientX: 100, clientY: 200 });
+
+    // What a browser fires once Escape or a click outside closes the menu.
+    fireEvent(
+      shownPopover(),
+      Object.assign(new Event("toggle"), {
+        oldState: "open",
+        newState: "closed",
+      }),
+    );
+
+    expect(menuFor("Initech")).toBeNull();
+    expect(document.activeElement).toBe(rowLink("Initech"));
+  });
+
+  it("opens no menu on a Trash row, leaving the browser's own", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, [buildTrashSummary()]),
+    );
+    renderWithProviders(<ListPage mode="trash" />);
+    await screen.findByText("Acme");
+
+    const notPrevented = fireEvent.contextMenu(
+      screen.getByRole("link", { name: "Acme" }),
+    );
+
+    expect(notPrevented).toBe(true);
+    expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "View" })).toBeNull();
+  });
+
+  it.each([
+    ["View", "/applications/newer"],
+    ["Edit", "/applications/newer/edit"],
+    ["Notes", "/applications/newer#notes"],
+  ])("%s goes to %s", async (name, path) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(200, unsorted),
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<ListPage />} />
+        <Route path="*" element={<PathProbe />} />
+      </Routes>,
+    );
+    await screen.findByText("Initech");
+    openMenu();
+
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    expect(screen.getByText(path)).toBeTruthy();
+  });
+
+  it("moves the row to Trash as the detail page does, closes, and stays on the list", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const remove = vi.spyOn(queryClient, "removeQueries");
+    const fetchSpy = await renderList();
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          unsorted.filter((row) => row.id !== "newer"),
+        ),
+      );
+    openMenu();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+
+    await waitFor(() => expect(screen.queryByText("Initech")).toBeNull());
+    const [path, init] = fetchSpy.mock.calls[1];
+    expect(path).toBe("/api/applications/newer");
+    expect(init?.method).toBe("DELETE");
+    expect(remove).toHaveBeenCalledWith({
+      queryKey: ["application", "newer"],
+    });
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["applications"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["trash"] });
+    expect(menuFor("Initech")).toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Applications" }),
+    ).toBeTruthy();
+  });
+
+  it("disables Move to Trash while it is pending", async () => {
+    const fetchSpy = await renderList();
+    fetchSpy.mockReturnValueOnce(new Promise(() => {}));
+    openMenu();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Move to Trash" }),
+      ).toHaveProperty("disabled", true),
+    );
+  });
+
+  it("shows a failed Move to Trash in the menu", async () => {
+    const fetchSpy = await renderList();
+    fetchSpy.mockResolvedValueOnce(
+      jsonResponse(500, { error: "Something went wrong", requestId: "req-1" }),
+    );
+    openMenu();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+
+    const alert = await within(shownPopover()).findByRole("alert");
+    expect(alert.textContent).toBe("Something went wrong");
+    expect(
+      screen.getByRole("button", { name: "Move to Trash" }),
+    ).toHaveProperty("disabled", false);
   });
 });

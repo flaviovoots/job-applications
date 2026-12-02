@@ -1516,11 +1516,17 @@ controlled text input updated in a transition, which React doesn't support
 (2.5); the toolbar shows only when there is at least one application (2.6);
 `ApplicationForm` loads `['applications']` itself, so in edit mode it asks
 after the detail, and while that load is pending or after it fails the
-suggestions are empty, with no message (3.2); `setup.ts` stubs `showPopover`
-and `hidePopover` in every test, since jsdom 31.0.1 has no Popover API, and
-the close test fires the `toggle` event a browser fires on Escape (4.1, 4.2);
-opened from the keyboard, the menu sits under the company link, and it moves
-left or up to stay inside the window (4.2); Move to Trash in the menu closes
+suggestions are empty, with no message (3.2); with the form asking for the
+list, `renderLoaded` queues its answer, not `renderEdit`, whose 404 and
+failure tests never open the form (3.2); `setup.ts` stubs `showPopover` and
+`hidePopover` in every test with stand-ins that show and hide the element
+with an inline `display`, since jsdom 31.0.1 has no Popover API and its
+default styles hide a popover that isn't `:popover-open`, and the close test
+fires the `toggle` event a browser fires on Escape (4.1, 4.2); opened from
+the keyboard, the menu sits under the company link, and it moves left or up
+to stay inside the window (4.2); `RowMenu` gets a new `key` on each opening,
+so a late `toggle` from the menu it replaced can't close the new one, and its
+`<ul>` is named "Actions for <company>" (4.2); Move to Trash in the menu closes
 it on success, is disabled while pending and shows a failure in the menu
 (4.3); the copy is "Search" (the search box's label, with the placeholder
 "Company, role or location"), "Status filter" (the select's label), "All
@@ -1670,14 +1676,17 @@ the menu.
       company input's `list` names a `<datalist>` holding `Acme` and
       `GOOGLE`, and the role and location datalists hold `Engineer` and
       `Lisbon` once each.
-- [ ] Commit point: autocomplete.
+- [x] Commit point: autocomplete.
 
 ### Row menu
 
-- [ ] 4.1 Type `client/src/test/setup.ts`: before each test, set
-      `HTMLElement.prototype.showPopover` and `hidePopover` to `vi.fn()`,
-      since jsdom 31.0.1 has no Popover API.
-- [ ] 4.2 `ListPage.test.tsx`, then `client/src/components/RowMenu.tsx` and
+- [x] 4.1 Type `client/src/test/setup.ts`: before each test, set
+      `HTMLElement.prototype.showPopover` and `hidePopover` to `vi.fn()`s
+      that show and hide the element with an inline `display`, since jsdom
+      31.0.1 has no Popover API, and its default styles hide a popover that
+      isn't `:popover-open`, so the menu's buttons could be neither found by
+      role nor focused (found at 4.2).
+- [x] 4.2 `ListPage.test.tsx`, then `client/src/components/RowMenu.tsx` and
       `ListPage.tsx`: in active mode, each row's link gets `onContextMenu`,
       which calls `preventDefault()` and opens one `RowMenu` for that row,
       rendered after the table, at the pointer (`clientX`, `clientY`) or, when
@@ -1696,7 +1705,7 @@ the menu.
       fires when Escape closes the menu; jsdom can't) removes the menu and
       puts focus on the row's link; in trash mode, a right-click isn't
       prevented and opens no menu (this case passes at once).
-- [ ] 4.3 `ListPage.test.tsx`, then `RowMenu.tsx`: View, Edit and Notes go to
+- [x] 4.3 `ListPage.test.tsx`, then `RowMenu.tsx`: View, Edit and Notes go to
       `/applications/:id`, `/applications/:id/edit` and
       `/applications/:id#notes`. Move to Trash acts as on the detail page
       without leaving the list: it sends `DELETE /api/applications/:id`, then

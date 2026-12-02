@@ -4,7 +4,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { ApplicationSummary, TrashSummary } from "../../../shared/api.js";
 import {
@@ -13,6 +13,7 @@ import {
   WORK_MODE_LABELS,
 } from "../../../shared/fields.js";
 import { apiFetch } from "../api";
+import RowMenu from "../components/RowMenu";
 import StatusBadge from "../components/StatusBadge";
 import { purgeMessage } from "../lib/confirmText";
 import { displayDay, localDay } from "../lib/dates";
@@ -75,10 +76,15 @@ function Table({
   rows,
   sort,
   onSort,
+  onRowMenu,
 }: {
   rows: ApplicationSummary[];
   sort: Sort | null;
   onSort: (column: SortKey) => void;
+  onRowMenu: (
+    row: ApplicationSummary,
+    e: MouseEvent<HTMLAnchorElement>,
+  ) => void;
 }) {
   // What every sortable header shares.
   const sortable = { sort, onSort };
@@ -122,7 +128,11 @@ function Table({
             className="relative border-b border-gray-200 hover:bg-gray-50"
           >
             <td className="py-2 pr-3 font-medium">
-              <Link to={`/applications/${row.id}`} className={rowLink}>
+              <Link
+                to={`/applications/${row.id}`}
+                onContextMenu={(e) => onRowMenu(row, e)}
+                className={rowLink}
+              >
                 {row.company}
               </Link>
             </td>
@@ -284,6 +294,16 @@ function ListBody<T>({
 
 const control = "rounded border border-gray-300 px-2 py-1";
 
+// A row menu that is open: its row, the row's link (which gets focus back
+// when the menu closes) and where it opened.
+interface OpenMenu {
+  key: number;
+  row: ApplicationSummary;
+  link: HTMLAnchorElement;
+  x: number;
+  y: number;
+}
+
 // The search box, the status filter and the table, with the rows the URL
 // query lets through. Shown once there is at least one application.
 function ActiveTable({ list }: { list: ApplicationSummary[] }) {
@@ -298,6 +318,34 @@ function ActiveTable({ list }: { list: ApplicationSummary[] }) {
   // of undoing it.
   function update(change: Partial<ListQuery>) {
     setSearchParams(listSearch({ ...query, ...change }), { replace: true });
+  }
+
+  // The open row menu, if any. Each opening gets a new key, so RowMenu
+  // mounts afresh, and a late toggle event from the menu it replaced finds
+  // no handler and can't close the new one.
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const openings = useRef(0);
+
+  // At the pointer, or under the company name when the keyboard opened it
+  // (Shift+F10 or the menu key give no pointer position).
+  function openMenu(row: ApplicationSummary, e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    const link = e.currentTarget;
+    const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+    const box = link.getBoundingClientRect();
+    openings.current += 1;
+    setMenu({
+      key: openings.current,
+      row,
+      link,
+      x: fromKeyboard ? box.left : e.clientX,
+      y: fromKeyboard ? box.bottom : e.clientY,
+    });
+  }
+
+  function closeMenu(closing: OpenMenu) {
+    setMenu(null);
+    closing.link.focus();
   }
 
   return (
@@ -332,9 +380,19 @@ function ActiveTable({ list }: { list: ApplicationSummary[] }) {
           rows={rows}
           sort={query.sort}
           onSort={(column) => update({ sort: toggleSort(query.sort, column) })}
+          onRowMenu={openMenu}
         />
       ) : (
         <p>No applications match your filters.</p>
+      )}
+      {menu && (
+        <RowMenu
+          key={menu.key}
+          row={menu.row}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => closeMenu(menu)}
+        />
       )}
     </>
   );
