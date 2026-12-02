@@ -107,12 +107,14 @@ function Detail({ application }: { application: ApplicationDetail }) {
         key={`${application.status}|${appliedDate}`}
         application={application}
       />
+      {/* No outline: the section takes focus only to move to #notes, and a
+          ring around all of it reads as an error. */}
       <section
         id="notes"
         ref={notesRef}
         tabIndex={-1}
         aria-labelledby="notes-heading"
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 focus:outline-none"
       >
         <h2 id="notes-heading" className="text-lg font-semibold">
           Notes

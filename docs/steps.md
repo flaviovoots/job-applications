@@ -1046,7 +1046,9 @@ and then answered 404) (2.4); the server sorts notes, and `NotesPanel` renders t
 body, as the server would store it (3.3); `window.confirm` is stubbed before
 each test with `vi.fn(() => true)`, and a test that cancels sets its return
 to `false` (3.1); `focus()` on the notes section also scrolls it into view,
-so there is no `scrollIntoView` (3.5); a note change bumps the application's
+so there is no `scrollIntoView` (3.5); the notes section has
+`focus:outline-none`, since the browser drew a focus ring around the whole
+section at `#notes` (4.2); a note change bumps the application's
 `updatedAt`, so the detail page keys `QuickStatus` on the stored status and
 applied date instead, and a note change no longer resets a status picked but
 not saved (3.6); the copy is "Notes" (the section's `<h2>`), "New note" and
@@ -1176,12 +1178,12 @@ Each step: write the test, watch it fail, then make it pass.
       Interviewing in the quick status control, then add a note; the
       detail's refetch answers with the note and a new `updatedAt`, and the
       select still shows Interviewing.
-- [ ] Commit point: notes on the detail page.
+- [x] Commit point: notes on the detail page.
 
 ### Local check
 
-- [ ] 4.1 Run `pnpm check`.
-- [ ] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+- [x] 4.1 Run `pnpm check`.
+- [x] 4.2 Run `pnpm dev:server` and `pnpm dev:client`. At
       `http://localhost:5173`, on one application: add two notes (the newer
       one first, with local times), one of them on two lines (the line break
       stays); edit one (it says "edited"); open Edit and Save with no change
