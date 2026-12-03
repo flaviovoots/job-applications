@@ -1815,13 +1815,13 @@ restarts once (3.2).
       `config.mongodbMemoryServer.version` in `package.json` and the
       `mongodb-binaries` cache key in `.github/workflows/ci.yml` to `8.0.38`.
       Run `pnpm check`; its first test run downloads 8.0.38.
-- [ ] Commit point: test pin.
-- [ ] 1.3 Push `dev` and check that CI passes (the new cache key makes it
+- [x] Commit point: test pin.
+- [x] 1.3 Push `dev` and check that CI passes (the new cache key makes it
       download 8.0.38 once).
-- [ ] 1.4 Merge `dev` into `main` and push (this also brings Stage 6's
+- [x] 1.4 Merge `dev` into `main` and push (this also brings Stage 6's
       results). Check that CI passes on `main` and that `/healthz` shows
       `main`'s SHA. No new environment variables.
-- [ ] 1.5 Check what the run needs: in Render, `ALLOWED_EMAILS` holds the
+- [x] 1.5 Check what the run needs: in Render, `ALLOWED_EMAILS` holds the
       author's account and the second account (S4a.6) but not the third
       (S2.2), and the list shows the seven "Test" applications from Stage 6.
 
@@ -1829,21 +1829,21 @@ restarts once (3.2).
 
 Every line runs on the commit from 1.4.
 
-- [ ] 2.1 On desktop, run S1.1 to S1.4.
-- [ ] 2.2 Run S2.1 to S2.4 on desktop, iPhone Safari and Android Chrome. S2.2
+- [x] 2.1 On desktop, run S1.1 to S1.4.
+- [x] 2.2 Run S2.1 to S2.4 on desktop, iPhone Safari and Android Chrome. S2.2
       uses the third account. For S2.4, sign in on all three, choose "Deploy
       latest commit" in Render once, wait for the deploy, then reload each.
-- [ ] 2.3 Run S3.1 to S5.5 on desktop, then iPhone Safari, then Android
+- [x] 2.3 Run S3.1 to S5.5 on desktop, then iPhone Safari, then Android
       Chrome. Make every change on new applications with "Test" in the
       company, never on the seven from Stage 6. Keep `sao` and `acm` out of
       the new applications' company, role and location, and leave none of
       them as Offer, so the S6 lines' expected results still hold. S4a.6 uses
       the second account. On phones, S5.4 checks the file's name; on desktop,
       it also checks what the file holds.
-- [ ] 2.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
+- [x] 2.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
       S6.6 on desktop, on the seven "Test" applications from Stage 6. The
       applications from 2.3 show too, and the filters keep them by status.
-- [ ] 2.5 Add the run to the run log in `docs/acceptance-checklist.md`: one row
+- [x] 2.5 Add the run to the run log in `docs/acceptance-checklist.md`: one row
       per device and browser, with the commit from 1.4, the browser's version
       and every line run.
 
