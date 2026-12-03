@@ -2,8 +2,10 @@
 
 The step list for the current stage, written at the start of the stage (see
 "How to read this plan" in the
-[design](designs/job_applications_tracker_design.md)). Tick each step when it
-is done, so a session on either computer starts where the last one stopped.
+[design](designs/job_applications_tracker_design.md) and, from Mobile Stage
+M0 on, in the [mobile design](designs/mobile_app_design.md)). Tick each step
+when it is done, so a session on either computer starts where the last one
+stopped.
 
 ## Stage 0: scaffold
 
@@ -1873,3 +1875,194 @@ Every line runs on the commit from 1.4.
       commit follows it.
 - [x] Commit point: Done check results. Then merge `dev` into `main` and push,
       and check that CI passes and that `/healthz` shows `main`'s SHA.
+
+## Mobile Stage M0: workspace, Expo app and runtime check
+
+Goal: `mobile/` is a pnpm workspace package holding an Expo SDK 58 app with
+one screen, which runs the runtime checks listed under "Open Questions" in the
+[mobile design](designs/mobile_app_design.md) and shows pass or fail for each;
+`pnpm mobile:typecheck` and `pnpm mobile:test` pass locally and in CI;
+Render's build installs the root package only; and M0.1 (the development build
+over Wi-Fi) and M0.2 (the preview APK) pass on the author's Android phone.
+
+Decided during the stage (recorded in the decision log at 8.4): the SDK 58
+template keeps its routes in `mobile/src/app/`, not `mobile/app/`, and the
+app follows it; the template pins React 19.3.0 (not 19.2.3) and TypeScript
+6.0 in `mobile/`, while the root keeps its own React and TypeScript 7; the
+template's `lint` script (ESLint through `expo lint`) is dropped, since the
+root's oxlint and Prettier read `mobile/` too; with SDK 58, `jest-expo` needs
+Jest 30 and React Native Testing Library 14 or later; Expo Router allows only
+routes and layouts in `src/app/`, so screen tests live in
+`mobile/src/__tests__/`; `EXPO_PUBLIC_*` and `mobile/.env.local` move to
+Stage M1, since nothing reads them before sign-in; an unset `APP_VARIANT`
+means the development variant, so `pnpm mobile:start` works in Windows shells
+without `cross-env`; both EAS profiles pin Node and pnpm; EAS's Free plan
+gives 15 Android builds a month (pricing page, 2026-12-03), not about 30.
+
+### Start
+
+- [x] 0.1 Write these steps, and point the top of this file at the mobile
+      design too.
+- [ ] Commit point: Mobile Stage M0 steps.
+
+### Machine and accounts
+
+- [ ] 1.1 On each computer used, check that `node -v` prints `v24.3` or later
+      (Expo SDK 58 needs 24.3+). `.node-version` stays `24`.
+- [ ] 1.2 Create a free Expo account at expo.dev, with two-factor
+      authentication on (the account holds the app's signing key).
+- [ ] 1.3 From outside the repository, install EAS CLI: `npm i -g eas-cli`.
+      Run `eas login`, then check that `eas whoami` prints the account.
+
+### Expo app in the workspace
+
+- [ ] 2.1 From the repository root, generate the app without installing:
+      `pnpm create expo-app mobile --template default@sdk-58 --no-install`.
+      Review each generated file line by line.
+- [ ] 2.2 In `mobile/`, run `node scripts/reset-project.js` and answer `n`. It
+      deletes the demo screens, components and images and `scripts/`, and
+      writes a blank `src/app/index.tsx` and `src/app/_layout.tsx`.
+- [ ] 2.3 Delete the template's `README.md`, `LICENSE` (if copied) and
+      `.vscode/` (the root has its own). Merge `mobile/.gitignore` into the
+      root one: only the Expo, native and signing-key lines are new
+      (`.expo/`, `expo-env.d.ts`, `android/`, `ios/`, `.kotlin/`,
+      `.metro-health-check*`, `*.jks`, `*.p8`, `*.p12`, `*.key`, `*.pem`),
+      with folders written as `mobile/<folder>/`. Then delete
+      `mobile/.gitignore`.
+- [ ] 2.4 Edit `mobile/package.json` and `mobile/app.json` for an Android
+      app: name `mobile`, `"private": true`; a `typecheck` script
+      (`tsc --noEmit`); drop the `reset-project`, `android`, `ios`, `web`
+      and `lint` scripts; drop the dependencies only the demo or the web
+      build used; drop the `ios` and `web` blocks from `app.json`.
+- [ ] 2.5 Type `pnpm-workspace.yaml`: `packages: [mobile]`.
+- [ ] 2.6 From the root, run `pnpm install`, and approve or deny build scripts
+      as they come up. Check that `mobile/node_modules` exists and that
+      `pnpm --filter mobile ls react` shows 19.3.0, while the root keeps its
+      own React.
+- [ ] 2.7 In `mobile/`, run `pnpm expo install --check` (every package on SDK
+      58's version) and `pnpm dlx expo-doctor` (no failed checks). Fix what
+      they report.
+- [ ] 2.8 Add the root scripts `mobile:start` and `mobile:typecheck`, each
+      `pnpm --filter mobile <script>`. Run `pnpm mobile:typecheck`.
+- [ ] 2.9 Run `pnpm format:write` once, so the generated files pass `format`,
+      then `pnpm check` (oxlint and Prettier now read `mobile/` too).
+- [ ] Commit point: Expo app in the workspace.
+
+### Jest
+
+- [ ] 3.1 In `mobile/`, run
+      `pnpm expo install jest-expo jest @types/jest @testing-library/react-native --dev`.
+      Check that Jest is 30.x and the testing library 14 or later.
+- [ ] 3.2 Type `mobile/jest.config.js`: the `jest-expo` preset, and a
+      `moduleNameMapper` entry that drops `.js` from relative imports, so
+      `shared/`'s specifiers find its `.ts` files. Add `"jest"` to `types` in
+      `mobile/tsconfig.json`, a `test` script (`jest`), and the root
+      `mobile:test` script.
+
+### Runtime check
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 4.1 `mobile/src/runtimeCheck.test.ts`: `runRuntimeChecks()` gives one
+      `{ name, pass, detail }` per check, all passing under Node:
+      `normalize("NFD")` with `\p{M}` turns `São Paulo` into `Sao Paulo`;
+      `localeCompare` with `sensitivity: "base"` finds `a` and `Á` equal;
+      `Intl.DateTimeFormat` with `timeZone: "America/New_York"` shows an
+      instant just after midnight UTC on the previous day; `toSorted` sorts
+      a copy and leaves the original as it was; and `cleanBullets`, imported
+      from `shared/bullets.js` with its `.js` specifier as the server does,
+      puts each bullet on its own line (a lookbehind regular expression). A
+      check that throws (a missing function, say) fails with the error's
+      message as its `detail`, and the other checks still run. This brings
+      in `mobile/src/runtimeCheck.ts`.
+- [ ] 4.2 `mobile/src/__tests__/index.test.tsx`: the screen in
+      `src/app/index.tsx` shows each check's name with "Pass"; with a check
+      mocked to fail, it shows "Fail" and the check's detail. This brings in
+      the screen, styled with `StyleSheet`, and the title "Runtime check" in
+      `src/app/_layout.tsx`.
+- [ ] 4.3 In `mobile/`, run `pnpm expo export --platform android`, which
+      bundles the app with Metro as a build does. If Metro can't resolve
+      `shared/bullets.js`, add the resolver rule from the design's risk table
+      to `mobile/metro.config.js`. Delete the exported `mobile/dist/`.
+- [ ] 4.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: Jest and the runtime check screen.
+
+### App config and EAS
+
+- [ ] 5.1 Choose the Android package name (for example `com.<owner>.jobs`).
+      The development variant adds `.dev`. It can't change once Stage M1
+      registers it with Google.
+- [ ] 5.2 Write `mobile/app.config.test.ts` first: with `APP_VARIANT` set to
+      `preview`, the config has the package name, the name "Jobs" and no
+      plain HTTP; unset or `development`, it has the `.dev` package name,
+      "Jobs (dev)" and plain HTTP allowed. Then type `mobile/app.config.ts`
+      from `app.json`, and delete `app.json`.
+- [ ] 5.3 In `mobile/`, run `pnpm expo install expo-dev-client`.
+- [ ] 5.4 In `mobile/`, run `eas init` to create the project on expo.dev. Since
+      `app.config.ts` is code, add the `owner` and `extra.eas.projectId` it
+      gives by hand (neither is a secret).
+- [ ] 5.5 In `mobile/`, run `eas build:configure` for Android, and review the
+      generated `eas.json`. Then edit it to two profiles: `development`
+      (`developmentClient: true`, `distribution: "internal"`,
+      `android.buildType: "apk"`, `env.APP_VARIANT: "development"`) and
+      `preview` (the same without `developmentClient`, with
+      `env.APP_VARIANT: "preview"`). Both pin `node` to the version
+      `node -v` prints and `pnpm` to `12.18.0`.
+- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: app config and EAS profiles.
+
+### Development build
+
+- [ ] 6.1 In `mobile/`, run `eas build --profile development --platform android`,
+      and let EAS make the Android signing key. The Free plan's queue can
+      take over an hour. If the build fails, read its install log first:
+      pnpm 12 and the workspace are the likely causes.
+- [ ] 6.2 On the phone, open the build's page (its link or QR code), download
+      the APK and install "Jobs (dev)". Android asks once to let the browser
+      install apps.
+- [ ] 6.3 With the phone and the computer on the same Wi-Fi, run
+      `pnpm mobile:start`. When Windows asks, allow Node on private networks
+      only. Open "Jobs (dev)" and choose the computer's server (or scan the
+      QR code in the terminal). M0.1's expected result: every runtime check
+      says "Pass".
+
+### CI, Render and docs
+
+- [ ] 7.1 In `.github/workflows/ci.yml`, type two steps after `pnpm build`:
+      `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] 7.2 Type the README's mobile section: EAS CLI and login, the
+      development build, `pnpm mobile:start` with the Wi-Fi and firewall
+      notes, `mobile:test`, `mobile:typecheck`, and the preview build.
+- [ ] 7.3 Type `docs/mobile-acceptance-checklist.md`, laid out like the web
+      checklist: a steps table with one Android column, the lines M0.1 and
+      M0.2, and an empty run log.
+- [ ] Commit point: CI, README and mobile checklist.
+- [ ] 7.4 Push `dev` and check that CI passes.
+- [ ] 7.5 Check the filtered install in a fresh clone outside the repository:
+      `git clone -b dev <repository> <folder>`, then, in the clone,
+      `pnpm install --frozen-lockfile --filter job-applications` and
+      `pnpm build`. The build passes and `mobile/node_modules` doesn't exist.
+      Delete the clone.
+- [ ] 7.6 In Render's build command, add `--filter job-applications` after
+      `--frozen-lockfile`. Choose "Deploy latest commit" (`main`, still
+      without `mobile/`) and check that `/healthz` answers `"db":"up"`.
+
+### Deploy
+
+- [ ] 8.1 Merge `dev` into `main` and push (this also brings the mobile
+      design). In Render's deploy log, the install's package count
+      (`Packages: +N`) matches the previous deploy's, so no React Native
+      package came in. Check that `/healthz` shows `main`'s SHA. No new
+      environment variables.
+- [ ] 8.2 On `main`, in `mobile/`, run
+      `eas build --profile preview --platform android`, and install "Jobs"
+      next to "Jobs (dev)". M0.2's expected result: every runtime check says
+      "Pass", with the computer's server stopped.
+- [ ] 8.3 Add the run to the mobile checklist's run log: M0.1 and M0.2, with
+      the commit, the phone's model and Android version, and both build ids.
+- [ ] 8.4 Add a decision log entry: the changes listed at the top of this
+      stage, and the vendor facts checked (the workspace, `.js` specifiers
+      under Jest and Metro, Hermes, Render's filtered install, EAS's
+      allowance). Tick the steps.
+- [ ] Commit point: Mobile Stage M0 results (stays on `dev` until Stage M1's
+      merge).
