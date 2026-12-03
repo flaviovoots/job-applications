@@ -1802,11 +1802,11 @@ restarts once (3.2).
 ### Start
 
 - [x] 0.1 Tick Stage 6's last commit point and write these steps.
-- [ ] Commit point: Done check steps.
+- [x] Commit point: Done check steps.
 
 ### Before the run
 
-- [ ] 1.1 In `docs/acceptance-checklist.md`, change S1.2's expected result to
+- [x] 1.1 In `docs/acceptance-checklist.md`, change S1.2's expected result to
       "The sign-in page, or the list when already signed in, with a valid
       certificate."
 - [ ] Commit point: S1.2 expected result.
