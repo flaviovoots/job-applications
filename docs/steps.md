@@ -1757,20 +1757,20 @@ the menu.
 
 - [x] 6.1 Add S6.1 to S6.6 to `docs/acceptance-checklist.md` (S6.1 to S6.5 on
       desktop, iPhone Safari and Android Chrome; S6.6 on desktop only).
-- [ ] Commit point: Stage 6 checklist lines.
-- [ ] 6.2 Merge `dev` into `main` and push (this also brings Stage 5's
+- [x] Commit point: Stage 6 checklist lines.
+- [x] 6.2 Merge `dev` into `main` and push (this also brings Stage 5's
       results). Check that `/healthz` shows `main`'s SHA. No new environment
       variables.
-- [ ] 6.3 On desktop, add the applications the S6 lines need, since
+- [x] 6.3 On desktop, add the applications the S6 lines need, since
       `jobs_prod` has held none since Stage 5's cleanup: one per status
       (seven), each with "Test" in the company, one of them `São Paulo Test`
       (S6.1), two of them `Acme Test` and, added after it, `ACME Test` (S6.4),
       and some with an applied date and some without.
-- [ ] 6.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
+- [x] 6.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
       S6.6 on desktop, with one run log row per device and browser. On both
       phones, also long-press a row and note what opens (the browser's own
       link menu or the row menu).
-- [ ] 6.5 Add a decision log entry: the run and the long-press check (6.4),
+- [x] 6.5 Add a decision log entry: the run and the long-press check (6.4),
       the "Test" applications, which stay for the full run (the done check
       drops the collections after it), and the changes listed at the top of
       this stage. Tick the steps.

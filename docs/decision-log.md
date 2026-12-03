@@ -4,6 +4,109 @@ Decisions made after the
 [design](designs/job_applications_tracker_design.md), newest first. Where an
 entry differs from the design, the entry wins.
 
+## 2026-12-03: Stage 6 results and changes to the design
+
+Results of Stage 6's production run and of the long-press check on both
+phones, and changes to the Stage 6 table in "Detailed Implementation Plan",
+made during the stage.
+
+### Production run
+
+- The design's Stage 6 has no manual setup and no new environment
+  variables. The merge deployed `1b701e5`, and `/healthz` showed it. The same
+  merge brought Stage 5's results to `main`.
+- `jobs_prod` held no applications after Stage 5's cleanup, so seven were
+  added from the desktop before the run, one per status, each with "Test" in
+  the company: `Acme Test` (Saved), then `ACME Test` (Applied),
+  `São Paulo Test` (Interviewing), `Birch Test` (Offer), `Cedar Test`
+  (Rejected), `Maple Test` (Withdrawn) and `Willow Test` (No response). The
+  Saved and Withdrawn ones have no applied date.
+- S6.1 to S6.5 passed on the desktop in Brave, in Safari 16.0 on an iPhone
+  14 Pro and in Chrome 158.0.8127.92 on a Pixel 9 Pro XL (Android 17). S6.6
+  passed on the desktop.
+- The seven "Test" applications stay in `jobs_prod` for the full run at
+  done, which uses them again. The done check drops the collections after
+  that run.
+
+### Long-press check
+
+- On the iPhone, a long-press on a row's company opened no menu: neither
+  Safari's own link menu nor the row menu. This confirms the note under "The
+  Problem" in the design: on iPhone Safari the row menu can't be reached, so
+  on a phone a tap on the row, then the detail page's actions, is the way to
+  every action.
+- On Android, Chrome opened the row menu (View, Edit, Notes and Move to
+  Trash), since it fires `contextmenu` on a long-press. Nothing relies on
+  it: the menu stays a desktop shortcut, and S6.6 stays desktop only.
+
+### Acceptance checklist
+
+The S6 lines differ from the design's wording in six places:
+
+- S6.1 uses `São Paulo Test`, not `São Paulo Tech`, since every company in
+  a production run says "Test". It checks that only that row shows, and on
+  the desktop that the URL ends with `?q=sao`.
+- S6.2 clears Search first and names the rows each filter keeps. It also
+  opens the Offer row and goes Back, checking that the list and the filter
+  are as they were: the stage goal's URL check.
+- S6.3 chooses All statuses first and checks the "↑" and "↓" on the sorted
+  header.
+- S6.4 runs with `Acme Test` and, added after it, `ACME Test`, so
+  "suggested once" checks that spellings differing only in capitals merge
+  into the newer one. It types `acm`, not the start of a company: every company says "Test", and
+  a datalist matches anywhere in a value (the local run found Chrome
+  suggesting `Berlin` for `li`). It leaves without saving.
+- S6.5 names the seven colors.
+- S6.6 names the four items and where the menu opens, and checks that each
+  Escape leaves a blue outline around the row, the sign that focus went back
+  to its link.
+
+### Changes to the Stage 6 table
+
+- `StatusBadge` goes in `ApplicationFields`' Status definition, which Stage
+  5 moved out of `DetailPage.tsx`, so the trash detail page shows it too and
+  `DetailPage.tsx` doesn't change. `StatusBadge.test.tsx` also checks that
+  the seven statuses give seven different class strings, S6.5's check in
+  code.
+- `dir` is literal: `asc` is A to Z, the enum order or oldest first, and
+  `desc` the reverse. A header's first click gives `asc`, except Applied,
+  whose first click gives `desc` (newest first, the same rows as the default
+  order).
+- `sortApplications` takes one `Sort` (`{ key, dir }`) or `null`, not
+  separate `sort` and `dir` arguments.
+- Text compares go through `compareText`, `localeCompare` with the locale
+  fixed to `en`, so the order doesn't depend on the machine's locale, CI's
+  included.
+- Reading and writing the URL query are pure functions in `listView.ts`
+  (`readListQuery`, `listSearch` and `toggleSort`), tested like the rest.
+- Both routers get `useTransitions={false}`. React Router 8 otherwise
+  updates the location inside `startTransition`, and a search box bound to
+  the URL would then be a controlled text input updated in a transition,
+  which React doesn't support.
+- The toolbar shows only when there is at least one application.
+- `ApplicationForm` loads `['applications']` itself, so in edit mode it asks
+  after the detail. While that load is pending, or after it fails, the
+  suggestions are empty, with no message. With the form asking for the list,
+  the tests' `renderLoaded` queues its answer, not `renderEdit`, whose 404
+  and failure tests never open the form.
+- `setup.ts` stubs `showPopover` and `hidePopover` in every test with
+  stand-ins that show and hide the element with an inline `display`, since
+  jsdom 31.0.1 has no Popover API and its default styles hide a popover that
+  isn't `:popover-open`. The close test fires the `toggle` event a browser
+  fires on Escape.
+- Opened from the keyboard, the menu sits under the company link, and it
+  moves left or up to stay inside the window.
+- `RowMenu` gets a new `key` on each opening, so a late `toggle` from the
+  menu it replaced can't close the new one. Its `<ul>` is named "Actions for
+  <company>".
+- Move to Trash in the menu closes it on success, is disabled while pending
+  and shows a failure in the menu.
+- The copy is "Search" (the search box's label, with the placeholder
+  "Company, role or location"), "Status filter" (the select's label), "All
+  statuses", "Open", "Closed", "No applications match your filters.", "↑"
+  and "↓" on the sorted header, and "View", "Edit", "Notes" and "Move to
+  Trash" in the menu.
+
 ## 2026-12-02: Stage 5 results and changes to the design
 
 Results of Stage 5's production run and of the cleanup of the "Test"
