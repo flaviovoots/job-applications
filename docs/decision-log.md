@@ -4,6 +4,77 @@ Decisions made after the
 [design](designs/job_applications_tracker_design.md), newest first. Where an
 entry differs from the design, the entry wins.
 
+## 2026-12-03: Done check results and the start of real use
+
+Results of the done check's full checklist run, its version check and the
+wipe of `jobs_prod`, and changes to the "Done check" table in "Detailed
+Implementation Plan", made during the check.
+
+### Full run
+
+- Stage 6 shipped before the 2027-01-24 checkpoint, so the run covered every
+  line from S1.1 to S6.6. Every line ran on `e79d940`, the commit `/healthz`
+  showed after `dev` was merged into `main`, with CI passing on both.
+- Every line passed in the columns it names: on the desktop in Brave 1.100.59
+  (Chromium 158.0.8127.92), in Safari 16.0 on an iPhone 14 Pro and in Chrome
+  158.0.8127.92 on a Pixel 9 Pro XL (Android 17). The run log has one row per
+  device and browser.
+- S2.2 used the third account and S4a.6 the second. One Render "Deploy latest
+  commit" covered S2.4 on all three devices.
+- S3 to S5 ran on three new "Test" applications on each device, and the S6
+  lines on the seven "Test" applications from Stage 6. On the desktop,
+  S5.4's file contents were checked by eye, not by a script.
+
+### Version check
+
+- The Atlas cluster now runs MongoDB 8.0.39 (Stage 1 recorded 8.0.37). That
+  is an Atlas build with no public download: MongoDB's download server
+  answers 403 for it, so `mongodb-memory-server` can't fetch it. The test pin
+  (`config.mongodbMemoryServer.version` in `package.json`) and the
+  `mongodb-binaries` cache key in `ci.yml` moved from 8.0.37 to 8.0.38, the
+  newest public 8.0 patch. `pnpm check` and CI passed on it.
+
+### Wipe
+
+- After the run, the `applications` and `sessions` collections in
+  `jobs_prod` were dropped from Atlas's Data Explorer, with the seven
+  applications from Stage 6 and the run's "Test" applications. `jobs_dev`
+  was left as it was. Every device was signed out.
+- The second account was removed from `ALLOWED_EMAILS` in Render with "Save
+  and deploy". The third account was never on the list. That deploy was the
+  restart after the drop, and `/healthz` then answered `"db":"up"` with
+  `e79d940`.
+- Atlas's Indexes tab showed `_id_` and `userId_1_deletedAt_1_appliedDate_-1`
+  on `applications`, and `_id_` and the TTL index `expires_1` on `sessions`.
+- On the desktop, the second account got the refusal message, and the
+  author's account an empty list: "No job applications yet. Add one to get
+  started."
+
+### Real use
+
+- Real use started on 2026-12-03 (the target was 2027-01-31). From here on,
+  schema changes only add fields, updates never replace a whole document,
+  and an export (`GET /api/export`) is taken once a week.
+
+### Changes to the Done check table
+
+- S1.2's expected result is now "The sign-in page, or the list when already
+  signed in, with a valid certificate.", since Stage 2 replaced the
+  placeholder page the design's line expects.
+- The test pin's move changes `package.json` and `.github/workflows/ci.yml`,
+  which the table doesn't list.
+- One Render redeploy covers S2.4 on all three devices, as in Stage 4a's
+  carried-over run.
+- The S3 to S5 lines make their changes on new "Test" applications and leave
+  the seven from Stage 6 as they are, for the S6 lines. The new ones keep
+  `sao` and `acm` out of their company, role and location, and none is left
+  as Offer, so the S6 lines' expected results still hold.
+- The restart after the drop is the deploy that removing the second account
+  from `ALLOWED_EMAILS` starts, so the app restarts once.
+- The run log rows were committed on `dev` (`dccdf23`) before the wipe,
+  outside the steps' commit points, so the run was on record before the
+  steps that can't be undone.
+
 ## 2026-12-03: Stage 6 results and changes to the design
 
 Results of Stage 6's production run and of the long-press check on both

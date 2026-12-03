@@ -1852,24 +1852,24 @@ Every line runs on the commit from 1.4.
 3.1 and 3.2 can't be undone: they delete every application and session in
 `jobs_prod`, and take the second account's access away.
 
-- [ ] 3.1 In Atlas's Data Explorer, in `jobs_prod` (not `jobs_dev`), drop the
+- [x] 3.1 In Atlas's Data Explorer, in `jobs_prod` (not `jobs_dev`), drop the
       `applications` and `sessions` collections. Every device is now signed
       out.
-- [ ] 3.2 In Render's environment variables, remove the second account from
+- [x] 3.2 In Render's environment variables, remove the second account from
       `ALLOWED_EMAILS` and choose "Save and deploy". The deploy restarts the
       app, and Mongoose and connect-mongo build their indexes only at
       startup. Wait until `/healthz` answers `"db":"up"` with the same commit.
-- [ ] 3.3 In Atlas's Indexes tab for `jobs_prod`, check that `applications`
+- [x] 3.3 In Atlas's Indexes tab for `jobs_prod`, check that `applications`
       has `userId_1_deletedAt_1_appliedDate_-1` and `sessions` has the TTL
       index `expires_1`, each next to `_id_`.
-- [ ] 3.4 On desktop, sign in with the second account: the refusal message.
+- [x] 3.4 On desktop, sign in with the second account: the refusal message.
       Then sign in with the author's account: "No job applications yet. Add
       one to get started." Real use starts.
-- [ ] 3.5 Add a decision log entry: the run (2.1 to 2.5), the version check
+- [x] 3.5 Add a decision log entry: the run (2.1 to 2.5), the version check
       (1.2), the wipe and the second account's removal (3.1 to 3.4), the
       start of real use, from which point schema changes only add fields and
       an export is taken once a week, and the changes listed at the top of
       this check. Tick the steps, and the commit point below, since no later
       commit follows it.
-- [ ] Commit point: Done check results. Then merge `dev` into `main` and push,
+- [x] Commit point: Done check results. Then merge `dev` into `main` and push,
       and check that CI passes and that `/healthz` shows `main`'s SHA.
