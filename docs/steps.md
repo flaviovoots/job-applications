@@ -1809,8 +1809,8 @@ restarts once (3.2).
 - [x] 1.1 In `docs/acceptance-checklist.md`, change S1.2's expected result to
       "The sign-in page, or the list when already signed in, with a valid
       certificate."
-- [ ] Commit point: S1.2 expected result.
-- [ ] 1.2 Compare the Atlas cluster's MongoDB version with the test pin. The
+- [x] Commit point: S1.2 expected result.
+- [x] 1.2 Compare the Atlas cluster's MongoDB version with the test pin. The
       cluster runs 8.0.39, which has no public download, so set
       `config.mongodbMemoryServer.version` in `package.json` and the
       `mongodb-binaries` cache key in `.github/workflows/ci.yml` to `8.0.38`.
