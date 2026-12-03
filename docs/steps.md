@@ -1774,5 +1774,102 @@ the menu.
       the "Test" applications, which stay for the full run (the done check
       drops the collections after it), and the changes listed at the top of
       this stage. Tick the steps.
-- [ ] Commit point: Stage 6 results (stays on `dev` until the next merge to
+- [x] Commit point: Stage 6 results (stays on `dev` until the next merge to
       `main`).
+
+## Done check
+
+Goal: every checklist line from S1.1 to S6.6 passes on `https://jobs.<domain>`
+in one logged run, in the columns each line names (S1.1 to S1.4 and S6.6 on
+desktop, the rest on desktop, iPhone Safari and Android Chrome), on a commit
+whose CI passed, with the test pin as close to the Atlas cluster's MongoDB
+version as a public download allows. Then `jobs_prod` starts empty with its
+indexes rebuilt, the second account leaves `ALLOWED_EMAILS`, and real use
+starts, from which point schema changes only add fields.
+
+Decided during the check (recorded in the decision log at 3.5): S1.2's
+expected result becomes the sign-in page, or the list when already signed in,
+since Stage 2 replaced the placeholder page (1.1); the Atlas cluster runs
+MongoDB 8.0.39, an Atlas build with no public download (MongoDB's download
+server answers 403 for it), so the test pin moves from 8.0.37 to 8.0.38, the
+newest public 8.0 patch (1.2); one Render redeploy covers S2.4 on all three
+devices, as in Stage 4a's carried-over run (2.2); the S3 to S5 lines make
+their changes on new "Test" applications and leave the seven from Stage 6 as
+they are, for the S6 lines (2.3); the restart after the drop is the deploy
+that removing the second account from `ALLOWED_EMAILS` starts, so the app
+restarts once (3.2).
+
+### Start
+
+- [x] 0.1 Tick Stage 6's last commit point and write these steps.
+- [ ] Commit point: Done check steps.
+
+### Before the run
+
+- [ ] 1.1 In `docs/acceptance-checklist.md`, change S1.2's expected result to
+      "The sign-in page, or the list when already signed in, with a valid
+      certificate."
+- [ ] Commit point: S1.2 expected result.
+- [ ] 1.2 Compare the Atlas cluster's MongoDB version with the test pin. The
+      cluster runs 8.0.39, which has no public download, so set
+      `config.mongodbMemoryServer.version` in `package.json` and the
+      `mongodb-binaries` cache key in `.github/workflows/ci.yml` to `8.0.38`.
+      Run `pnpm check`; its first test run downloads 8.0.38.
+- [ ] Commit point: test pin.
+- [ ] 1.3 Push `dev` and check that CI passes (the new cache key makes it
+      download 8.0.38 once).
+- [ ] 1.4 Merge `dev` into `main` and push (this also brings Stage 6's
+      results). Check that CI passes on `main` and that `/healthz` shows
+      `main`'s SHA. No new environment variables.
+- [ ] 1.5 Check what the run needs: in Render, `ALLOWED_EMAILS` holds the
+      author's account and the second account (S4a.6) but not the third
+      (S2.2), and the list shows the seven "Test" applications from Stage 6.
+
+### Full run
+
+Every line runs on the commit from 1.4.
+
+- [ ] 2.1 On desktop, run S1.1 to S1.4.
+- [ ] 2.2 Run S2.1 to S2.4 on desktop, iPhone Safari and Android Chrome. S2.2
+      uses the third account. For S2.4, sign in on all three, choose "Deploy
+      latest commit" in Render once, wait for the deploy, then reload each.
+- [ ] 2.3 Run S3.1 to S5.5 on desktop, then iPhone Safari, then Android
+      Chrome. Make every change on new applications with "Test" in the
+      company, never on the seven from Stage 6. Keep `sao` and `acm` out of
+      the new applications' company, role and location, and leave none of
+      them as Offer, so the S6 lines' expected results still hold. S4a.6 uses
+      the second account. On phones, S5.4 checks the file's name; on desktop,
+      it also checks what the file holds.
+- [ ] 2.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
+      S6.6 on desktop, on the seven "Test" applications from Stage 6. The
+      applications from 2.3 show too, and the filters keep them by status.
+- [ ] 2.5 Add the run to the run log in `docs/acceptance-checklist.md`: one row
+      per device and browser, with the commit from 1.4, the browser's version
+      and every line run.
+
+### After the run
+
+3.1 and 3.2 can't be undone: they delete every application and session in
+`jobs_prod`, and take the second account's access away.
+
+- [ ] 3.1 In Atlas's Data Explorer, in `jobs_prod` (not `jobs_dev`), drop the
+      `applications` and `sessions` collections. Every device is now signed
+      out.
+- [ ] 3.2 In Render's environment variables, remove the second account from
+      `ALLOWED_EMAILS` and choose "Save and deploy". The deploy restarts the
+      app, and Mongoose and connect-mongo build their indexes only at
+      startup. Wait until `/healthz` answers `"db":"up"` with the same commit.
+- [ ] 3.3 In Atlas's Indexes tab for `jobs_prod`, check that `applications`
+      has `userId_1_deletedAt_1_appliedDate_-1` and `sessions` has the TTL
+      index `expires_1`, each next to `_id_`.
+- [ ] 3.4 On desktop, sign in with the second account: the refusal message.
+      Then sign in with the author's account: "No job applications yet. Add
+      one to get started." Real use starts.
+- [ ] 3.5 Add a decision log entry: the run (2.1 to 2.5), the version check
+      (1.2), the wipe and the second account's removal (3.1 to 3.4), the
+      start of real use, from which point schema changes only add fields and
+      an export is taken once a week, and the changes listed at the top of
+      this check. Tick the steps, and the commit point below, since no later
+      commit follows it.
+- [ ] Commit point: Done check results. Then merge `dev` into `main` and push,
+      and check that CI passes and that `/healthz` shows `main`'s SHA.
