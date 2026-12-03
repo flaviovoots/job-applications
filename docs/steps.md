@@ -1528,7 +1528,13 @@ to stay inside the window (4.2); `RowMenu` gets a new `key` on each opening,
 so a late `toggle` from the menu it replaced can't close the new one, and its
 `<ul>` is named "Actions for <company>" (4.2); Move to Trash in the menu closes
 it on success, is disabled while pending and shows a failure in the menu
-(4.3); the copy is "Search" (the search box's label, with the placeholder
+(4.3); the S6 lines name their companies, `São Paulo Test` for S6.1 and
+`Acme Test`, then `ACME Test` for S6.4, so S6.4's "suggested once" checks
+that spellings differing only in capitals merge, and S6.4 types `acm`, since
+every company says "Test" and a datalist matches anywhere in a value (5.3
+found Chrome suggesting Berlin for `li`) (6.1, 6.3); S6.2 also goes Back from
+a detail page, the stage goal's URL check (6.1); the copy is "Search" (the
+search box's label, with the placeholder
 "Company, role or location"), "Status filter" (the select's label), "All
 statuses", "Open", "Closed", "No applications match your filters.", "↑" and
 "↓" on the sorted header, and "View", "Edit", "Notes" and "Move to Trash" in
@@ -1716,12 +1722,12 @@ the menu.
       to Trash sends the DELETE, invalidates both keys and closes the menu,
       and the Applications heading stays; a failure shows its message in the
       menu.
-- [ ] Commit point: row menu.
+- [x] Commit point: row menu.
 
 ### Local check
 
-- [ ] 5.1 Run `pnpm check`.
-- [ ] 5.2 Run `pnpm dev:server` and `pnpm dev:client`. At
+- [x] 5.1 Run `pnpm check`.
+- [x] 5.2 Run `pnpm dev:server` and `pnpm dev:client`. At
       `http://localhost:5173`, with one application per status (seven), one
       company named `São Paulo Tech`, one company saved twice in different
       capitals, and some applications with no applied date: search `sao`
@@ -1734,7 +1740,7 @@ the menu.
       to nothing (the no-match text); open `/trash?q=zzz` (every trashed row,
       no toolbar). Check the seven badge colors in the list, and the badge on
       a Trash row, both detail pages and the timeline.
-- [ ] 5.3 In New and in Edit, type the start of a company, a role and a
+- [x] 5.3 In New and in Edit, type the start of a company, a role and a
       location (each suggested once, in its most recent spelling). Right-click
       a row (the menu at the pointer, with focus on View), then press Escape
       (focus back on the row's link); right-click and click outside (it
@@ -1745,11 +1751,11 @@ the menu.
       and the page stays on the list). Right-click a Trash row (the browser's
       own menu). In DevTools' responsive mode at 360 px, the list and its
       toolbar have no sideways scrolling.
-- [ ] 5.4 Push `dev` and check that CI passes.
+- [x] 5.4 Push `dev` and check that CI passes.
 
 ### Deploy
 
-- [ ] 6.1 Add S6.1 to S6.6 to `docs/acceptance-checklist.md` (S6.1 to S6.5 on
+- [x] 6.1 Add S6.1 to S6.6 to `docs/acceptance-checklist.md` (S6.1 to S6.5 on
       desktop, iPhone Safari and Android Chrome; S6.6 on desktop only).
 - [ ] Commit point: Stage 6 checklist lines.
 - [ ] 6.2 Merge `dev` into `main` and push (this also brings Stage 5's
@@ -1757,8 +1763,9 @@ the menu.
       variables.
 - [ ] 6.3 On desktop, add the applications the S6 lines need, since
       `jobs_prod` has held none since Stage 5's cleanup: one per status
-      (seven), each with "Test" in the company, one of them with the company
-      S6.1 searches for, and some with an applied date and some without.
+      (seven), each with "Test" in the company, one of them `São Paulo Test`
+      (S6.1), two of them `Acme Test` and, added after it, `ACME Test` (S6.4),
+      and some with an applied date and some without.
 - [ ] 6.4 Run S6.1 to S6.5 on desktop, iPhone Safari and Android Chrome, and
       S6.6 on desktop, with one run log row per device and browser. On both
       phones, also long-press a row and note what opens (the browser's own
