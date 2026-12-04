@@ -1890,7 +1890,12 @@ template keeps its routes in `mobile/src/app/`, not `mobile/app/`, and the
 app follows it; the template pins React 19.3.0 (not 19.2.3) and TypeScript
 6.0 in `mobile/`, while the root keeps its own React and TypeScript 7; the
 template's `lint` script (ESLint through `expo lint`) is dropped, since the
-root's oxlint and Prettier read `mobile/` too; with SDK 58, `jest-expo` needs
+root's oxlint and Prettier read `mobile/` too; `react-native-reanimated`,
+`react-native-gesture-handler` and `react-native-worklets` stay, at SDK 58's
+versions, since `expo-router` depends on `react-native-drawer-layout`, which
+needs them as peers, and without them pnpm installs newer ones itself;
+`react-dom` stays at 19.3.0, since without it pnpm fills an optional peer in
+`mobile/` with the root's React DOM 19.3.1; with SDK 58, `jest-expo` needs
 Jest 30 and React Native Testing Library 14 or later; Expo Router allows only
 routes and layouts in `src/app/`, so screen tests live in
 `mobile/src/__tests__/`; `EXPO_PUBLIC_*` and `mobile/.env.local` move to
@@ -1903,48 +1908,49 @@ gives 15 Android builds a month (pricing page, 2026-12-03), not about 30.
 
 - [x] 0.1 Write these steps, and point the top of this file at the mobile
       design too.
-- [ ] Commit point: Mobile Stage M0 steps.
+- [x] Commit point: Mobile Stage M0 steps.
 
 ### Machine and accounts
 
-- [ ] 1.1 On each computer used, check that `node -v` prints `v24.3` or later
+- [x] 1.1 On each computer used, check that `node -v` prints `v24.3` or later
       (Expo SDK 58 needs 24.3+). `.node-version` stays `24`.
-- [ ] 1.2 Create a free Expo account at expo.dev, with two-factor
+- [x] 1.2 Create a free Expo account at expo.dev, with two-factor
       authentication on (the account holds the app's signing key).
-- [ ] 1.3 From outside the repository, install EAS CLI: `npm i -g eas-cli`.
+- [x] 1.3 From outside the repository, install EAS CLI: `npm i -g eas-cli`.
       Run `eas login`, then check that `eas whoami` prints the account.
 
 ### Expo app in the workspace
 
-- [ ] 2.1 From the repository root, generate the app without installing:
+- [x] 2.1 From the repository root, generate the app without installing:
       `pnpm create expo-app mobile --template default@sdk-58 --no-install`.
       Review each generated file line by line.
-- [ ] 2.2 In `mobile/`, run `node scripts/reset-project.js` and answer `n`. It
+- [x] 2.2 In `mobile/`, run `node scripts/reset-project.js` and answer `n`. It
       deletes the demo screens, components and images and `scripts/`, and
       writes a blank `src/app/index.tsx` and `src/app/_layout.tsx`.
-- [ ] 2.3 Delete the template's `README.md`, `LICENSE` (if copied) and
-      `.vscode/` (the root has its own). Merge `mobile/.gitignore` into the
+- [x] 2.3 Delete the template's `README.md`, `LICENSE`, `.vscode/` (the root
+      has its own), and the agent files `create-expo-app` adds (`AGENTS.md`,
+      `.claude/`). Merge `mobile/.gitignore` into the
       root one: only the Expo, native and signing-key lines are new
       (`.expo/`, `expo-env.d.ts`, `android/`, `ios/`, `.kotlin/`,
       `.metro-health-check*`, `*.jks`, `*.p8`, `*.p12`, `*.key`, `*.pem`),
       with folders written as `mobile/<folder>/`. Then delete
       `mobile/.gitignore`.
-- [ ] 2.4 Edit `mobile/package.json` and `mobile/app.json` for an Android
+- [x] 2.4 Edit `mobile/package.json` and `mobile/app.json` for an Android
       app: name `mobile`, `"private": true`; a `typecheck` script
       (`tsc --noEmit`); drop the `reset-project`, `android`, `ios`, `web`
       and `lint` scripts; drop the dependencies only the demo or the web
       build used; drop the `ios` and `web` blocks from `app.json`.
-- [ ] 2.5 Type `pnpm-workspace.yaml`: `packages: [mobile]`.
-- [ ] 2.6 From the root, run `pnpm install`, and approve or deny build scripts
+- [x] 2.5 Type `pnpm-workspace.yaml`: `packages: [mobile]`.
+- [x] 2.6 From the root, run `pnpm install`, and approve or deny build scripts
       as they come up. Check that `mobile/node_modules` exists and that
       `pnpm --filter mobile ls react` shows 19.3.0, while the root keeps its
       own React.
-- [ ] 2.7 In `mobile/`, run `pnpm expo install --check` (every package on SDK
+- [x] 2.7 In `mobile/`, run `pnpm expo install --check` (every package on SDK
       58's version) and `pnpm dlx expo-doctor` (no failed checks). Fix what
       they report.
-- [ ] 2.8 Add the root scripts `mobile:start` and `mobile:typecheck`, each
+- [x] 2.8 Add the root scripts `mobile:start` and `mobile:typecheck`, each
       `pnpm --filter mobile <script>`. Run `pnpm mobile:typecheck`.
-- [ ] 2.9 Run `pnpm format:write` once, so the generated files pass `format`,
+- [x] 2.9 Run `pnpm format:write` once, so the generated files pass `format`,
       then `pnpm check` (oxlint and Prettier now read `mobile/` too).
 - [ ] Commit point: Expo app in the workspace.
 
