@@ -1905,7 +1905,17 @@ routes and layouts in `src/app/`, so screen tests live in
 Stage M1, since nothing reads them before sign-in; an unset `APP_VARIANT`
 means the development variant, so `pnpm mobile:start` works in Windows shells
 without `cross-env`; both EAS profiles pin Node and pnpm; EAS's Free plan
-gives 15 Android builds a month (pricing page, 2026-12-03), not about 30.
+gives 15 Android builds a month (pricing page, 2026-12-03), not about 30; the
+Android package name is `com.voots.jobs`, with `.dev` added in the
+development variant; the variants' schemes are `jobs` and `jobs-dev`, so the
+two apps don't both answer one link, and both share the slug `jobs`; the app
+is light only (`userInterfaceStyle: "light"`), since the design has no dark
+theme; plain HTTP comes from the `expo-build-properties` plugin
+(`android.usesCleartextTraffic`), since the app config has no key of its own
+for it; an unknown `APP_VARIANT` stops the config with an error, so a typo in
+`eas.json` can't build the development package under the preview profile;
+both variants build in one EAS project, `@flaviovoots/jobs`, on the personal
+account.
 
 ### Start
 
@@ -1994,30 +2004,31 @@ Each step: write the test, watch it fail, then make it pass.
       `shared/bullets.js`, add the resolver rule from the design's risk table
       to `mobile/metro.config.js`. Delete the exported `mobile/dist/`.
 - [x] 4.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: Jest and the runtime check screen.
+- [x] Commit point: Jest and the runtime check screen.
 
 ### App config and EAS
 
-- [ ] 5.1 Choose the Android package name (for example `com.<owner>.jobs`).
+- [x] 5.1 Choose the Android package name (for example `com.<owner>.jobs`).
       The development variant adds `.dev`. It can't change once Stage M1
       registers it with Google.
-- [ ] 5.2 Write `mobile/app.config.test.ts` first: with `APP_VARIANT` set to
+- [x] 5.2 Write `mobile/app.config.test.ts` first: with `APP_VARIANT` set to
       `preview`, the config has the package name, the name "Jobs" and no
       plain HTTP; unset or `development`, it has the `.dev` package name,
       "Jobs (dev)" and plain HTTP allowed. Then type `mobile/app.config.ts`
       from `app.json`, and delete `app.json`.
-- [ ] 5.3 In `mobile/`, run `pnpm expo install expo-dev-client`.
-- [ ] 5.4 In `mobile/`, run `eas init` to create the project on expo.dev. Since
+- [x] 5.3 In `mobile/`, run
+      `pnpm expo install expo-dev-client expo-build-properties`.
+- [x] 5.4 In `mobile/`, run `eas init` to create the project on expo.dev. Since
       `app.config.ts` is code, add the `owner` and `extra.eas.projectId` it
       gives by hand (neither is a secret).
-- [ ] 5.5 In `mobile/`, run `eas build:configure` for Android, and review the
+- [x] 5.5 In `mobile/`, run `eas build:configure` for Android, and review the
       generated `eas.json`. Then edit it to two profiles: `development`
       (`developmentClient: true`, `distribution: "internal"`,
       `android.buildType: "apk"`, `env.APP_VARIANT: "development"`) and
       `preview` (the same without `developmentClient`, with
       `env.APP_VARIANT: "preview"`). Both pin `node` to the version
       `node -v` prints and `pnpm` to `12.18.0`.
-- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: app config and EAS profiles.
 
 ### Development build
