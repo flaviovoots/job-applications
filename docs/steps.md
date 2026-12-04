@@ -1895,7 +1895,10 @@ root's oxlint and Prettier read `mobile/` too; `react-native-reanimated`,
 versions, since `expo-router` depends on `react-native-drawer-layout`, which
 needs them as peers, and without them pnpm installs newer ones itself;
 `react-dom` stays at 19.3.0, since without it pnpm fills an optional peer in
-`mobile/` with the root's React DOM 19.3.1; with SDK 58, `jest-expo` needs
+`mobile/` with the root's React DOM 19.3.1; Metro doesn't map `.js`
+specifiers to `.ts` files, so `mobile/metro.config.js` retries a relative
+`.js` import that fails without the `.js`, and watches `shared/`; with SDK 58,
+`jest-expo` needs
 Jest 30 and React Native Testing Library 14 or later; Expo Router allows only
 routes and layouts in `src/app/`, so screen tests live in
 `mobile/src/__tests__/`; `EXPO_PUBLIC_*` and `mobile/.env.local` move to
@@ -1952,14 +1955,14 @@ gives 15 Android builds a month (pricing page, 2026-12-03), not about 30.
       `pnpm --filter mobile <script>`. Run `pnpm mobile:typecheck`.
 - [x] 2.9 Run `pnpm format:write` once, so the generated files pass `format`,
       then `pnpm check` (oxlint and Prettier now read `mobile/` too).
-- [ ] Commit point: Expo app in the workspace.
+- [x] Commit point: Expo app in the workspace.
 
 ### Jest
 
-- [ ] 3.1 In `mobile/`, run
+- [x] 3.1 In `mobile/`, run
       `pnpm expo install jest-expo jest @types/jest @testing-library/react-native --dev`.
       Check that Jest is 30.x and the testing library 14 or later.
-- [ ] 3.2 Type `mobile/jest.config.js`: the `jest-expo` preset, and a
+- [x] 3.2 Type `mobile/jest.config.js`: the `jest-expo` preset, and a
       `moduleNameMapper` entry that drops `.js` from relative imports, so
       `shared/`'s specifiers find its `.ts` files. Add `"jest"` to `types` in
       `mobile/tsconfig.json`, a `test` script (`jest`), and the root
@@ -1969,7 +1972,7 @@ gives 15 Android builds a month (pricing page, 2026-12-03), not about 30.
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 4.1 `mobile/src/runtimeCheck.test.ts`: `runRuntimeChecks()` gives one
+- [x] 4.1 `mobile/src/runtimeCheck.test.ts`: `runRuntimeChecks()` gives one
       `{ name, pass, detail }` per check, all passing under Node:
       `normalize("NFD")` with `\p{M}` turns `São Paulo` into `Sao Paulo`;
       `localeCompare` with `sensitivity: "base"` finds `a` and `Á` equal;
@@ -1981,16 +1984,16 @@ Each step: write the test, watch it fail, then make it pass.
       check that throws (a missing function, say) fails with the error's
       message as its `detail`, and the other checks still run. This brings
       in `mobile/src/runtimeCheck.ts`.
-- [ ] 4.2 `mobile/src/__tests__/index.test.tsx`: the screen in
+- [x] 4.2 `mobile/src/__tests__/index.test.tsx`: the screen in
       `src/app/index.tsx` shows each check's name with "Pass"; with a check
       mocked to fail, it shows "Fail" and the check's detail. This brings in
       the screen, styled with `StyleSheet`, and the title "Runtime check" in
       `src/app/_layout.tsx`.
-- [ ] 4.3 In `mobile/`, run `pnpm expo export --platform android`, which
+- [x] 4.3 In `mobile/`, run `pnpm expo export --platform android`, which
       bundles the app with Metro as a build does. If Metro can't resolve
       `shared/bullets.js`, add the resolver rule from the design's risk table
       to `mobile/metro.config.js`. Delete the exported `mobile/dist/`.
-- [ ] 4.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 4.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: Jest and the runtime check screen.
 
 ### App config and EAS
