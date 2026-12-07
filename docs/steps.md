@@ -1915,7 +1915,10 @@ theme; plain HTTP comes from the `expo-build-properties` plugin
 for it; an unknown `APP_VARIANT` stops the config with an error, so a typo in
 `eas.json` can't build the development package under the preview profile;
 both variants build in one EAS project, `@flaviovoots/jobs`, on the personal
-account.
+account; Hermes on the phone (Android 17) has no `Array.prototype.toSorted`
+("undefined is not a function"; the other checks pass), so the runtime check
+drops it, shared code sorts a copy with `[...list].sort(compare)`, and the
+stage that moves `listView.ts` to `shared/` rewrites its one `toSorted` call.
 
 ### Start
 
@@ -2029,7 +2032,7 @@ Each step: write the test, watch it fail, then make it pass.
       `env.APP_VARIANT: "preview"`). Both pin `node` to the version
       `node -v` prints and `pnpm` to `12.18.0`.
 - [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: app config and EAS profiles.
+- [x] Commit point: app config and EAS profiles.
 
 ### Development build
 

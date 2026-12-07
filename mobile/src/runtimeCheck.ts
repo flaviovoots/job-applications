@@ -28,15 +28,6 @@ const checks: Check[] = [
       }).format(new Date("2026-12-01T00:05:00Z")),
   },
   {
-    name: "toSorted",
-    expected: "1,2,3 (original 3,1,2)",
-    run: () => {
-      const original = [3, 1, 2];
-      const sorted = original.toSorted((a, b) => a - b);
-      return `${sorted.join(",")} (original ${original.join(",")})`;
-    },
-  },
-  {
     name: "cleanBullets lookbehind",
     expected: "Duties:\n•one\n•two",
     run: () => cleanBullets("Duties: •one •two"),

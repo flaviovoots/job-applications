@@ -10,7 +10,6 @@ describe("runRuntimeChecks", () => {
       { name: "normalize + \\p{M}", pass: true, detail: "Sao Paulo" },
       { name: "localeCompare base", pass: true, detail: "0" },
       { name: "Intl timeZone", pass: true, detail: "Nov 30, 2026" },
-      { name: "toSorted", pass: true, detail: "1,2,3 (original 3,1,2)" },
       {
         name: "cleanBullets lookbehind",
         pass: true,
@@ -35,26 +34,25 @@ describe("runRuntimeChecks", () => {
   });
 
   it("fails a check that throws with its message, and runs the others", () => {
-    // An engine without toSorted.
-    const toSorted = jest
-      .spyOn(Array.prototype, "toSorted")
+    // An engine without time zone data.
+    const dateTimeFormat = jest
+      .spyOn(Intl, "DateTimeFormat")
       .mockImplementation(() => {
-        throw new TypeError("toSorted is not a function");
+        throw new RangeError("Invalid time zone: America/New_York");
       });
     const results = runRuntimeChecks();
-    toSorted.mockRestore();
+    dateTimeFormat.mockRestore();
 
     expect(results.map((result) => result.pass)).toEqual([
-      true,
       true,
       true,
       false,
       true,
     ]);
-    expect(results[3]).toEqual({
-      name: "toSorted",
+    expect(results[2]).toEqual({
+      name: "Intl timeZone",
       pass: false,
-      detail: "toSorted is not a function",
+      detail: "Invalid time zone: America/New_York",
     });
   });
 });
