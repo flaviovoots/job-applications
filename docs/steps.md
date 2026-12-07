@@ -1918,7 +1918,9 @@ both variants build in one EAS project, `@flaviovoots/jobs`, on the personal
 account; Hermes on the phone (Android 17) has no `Array.prototype.toSorted`
 ("undefined is not a function"; the other checks pass), so the runtime check
 drops it, shared code sorts a copy with `[...list].sort(compare)`, and the
-stage that moves `listView.ts` to `shared/` rewrites its one `toSorted` call.
+stage that moves `listView.ts` to `shared/` rewrites its one `toSorted` call;
+`expo start` writes `mobile/.gitignore` (an `expo-env.d.ts` line) back
+whenever it's missing, so it's kept, unlike in 2.3.
 
 ### Start
 
