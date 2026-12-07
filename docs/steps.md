@@ -2038,14 +2038,14 @@ Each step: write the test, watch it fail, then make it pass.
 
 ### Development build
 
-- [ ] 6.1 In `mobile/`, run `eas build --profile development --platform android`,
+- [x] 6.1 In `mobile/`, run `eas build --profile development --platform android`,
       and let EAS make the Android signing key. The Free plan's queue can
       take over an hour. If the build fails, read its install log first:
       pnpm 12 and the workspace are the likely causes.
-- [ ] 6.2 On the phone, open the build's page (its link or QR code), download
+- [x] 6.2 On the phone, open the build's page (its link or QR code), download
       the APK and install "Jobs (dev)". Android asks once to let the browser
       install apps.
-- [ ] 6.3 With the phone and the computer on the same Wi-Fi, run
+- [x] 6.3 With the phone and the computer on the same Wi-Fi, run
       `pnpm mobile:start`. When Windows asks, allow Node on private networks
       only. Open "Jobs (dev)" and choose the computer's server (or scan the
       QR code in the terminal). M0.1's expected result: every runtime check
