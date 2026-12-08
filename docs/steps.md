@@ -1920,7 +1920,13 @@ account; Hermes on the phone (Android 17) has no `Array.prototype.toSorted`
 drops it, shared code sorts a copy with `[...list].sort(compare)`, and the
 stage that moves `listView.ts` to `shared/` rewrites its one `toSorted` call;
 `expo start` writes `mobile/.gitignore` (an `expo-env.d.ts` line) back
-whenever it's missing, so it's kept, unlike in 2.3.
+whenever it's missing, so it's kept, unlike in 2.3; the app keeps Expo's
+placeholder icons, since no stage plans an icon of its own; with `mobile/` in
+the workspace, some root lockfile entries carry extra peer suffixes
+(`supports-color`, `terser`, `babel-plugin-react-compiler`), so Render's
+filtered install may count a few more packages than before without any React
+Native one: 7.5 checks the package names, and 8.1 compares Render's count with
+7.5's, not with the previous deploy's.
 
 ### Start
 
@@ -2053,21 +2059,23 @@ Each step: write the test, watch it fail, then make it pass.
 
 ### CI, Render and docs
 
-- [ ] 7.1 In `.github/workflows/ci.yml`, type two steps after `pnpm build`:
+- [x] 7.1 In `.github/workflows/ci.yml`, type two steps after `pnpm build`:
       `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] 7.2 Type the README's mobile section: EAS CLI and login, the
+- [x] 7.2 Type the README's mobile section: EAS CLI and login, the
       development build, `pnpm mobile:start` with the Wi-Fi and firewall
       notes, `mobile:test`, `mobile:typecheck`, and the preview build.
-- [ ] 7.3 Type `docs/mobile-acceptance-checklist.md`, laid out like the web
+- [x] 7.3 Type `docs/mobile-acceptance-checklist.md`, laid out like the web
       checklist: a steps table with one Android column, the lines M0.1 and
       M0.2, and an empty run log.
-- [ ] Commit point: CI, README and mobile checklist.
+- [x] Commit point: CI, README and mobile checklist.
 - [ ] 7.4 Push `dev` and check that CI passes.
 - [ ] 7.5 Check the filtered install in a fresh clone outside the repository:
       `git clone -b dev <repository> <folder>`, then, in the clone,
       `pnpm install --frozen-lockfile --filter job-applications` and
-      `pnpm build`. The build passes and `mobile/node_modules` doesn't exist.
-      Delete the clone.
+      `pnpm build`. The build passes, `mobile/node_modules` doesn't exist,
+      and no folder in `node_modules/.pnpm` starts with `react-native`,
+      `@react-native` or `expo`. Note the install's package count
+      (`Packages: +N`), then delete the clone.
 - [ ] 7.6 In Render's build command, add `--filter job-applications` after
       `--frozen-lockfile`. Choose "Deploy latest commit" (`main`, still
       without `mobile/`) and check that `/healthz` answers `"db":"up"`.
@@ -2076,9 +2084,9 @@ Each step: write the test, watch it fail, then make it pass.
 
 - [ ] 8.1 Merge `dev` into `main` and push (this also brings the mobile
       design). In Render's deploy log, the install's package count
-      (`Packages: +N`) matches the previous deploy's, so no React Native
-      package came in. Check that `/healthz` shows `main`'s SHA. No new
-      environment variables.
+      (`Packages: +N`) matches 7.5's, so no React Native package came in.
+      Check that `/healthz` shows `main`'s SHA. No new environment
+      variables.
 - [ ] 8.2 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android`, and install "Jobs"
       next to "Jobs (dev)". M0.2's expected result: every runtime check says
