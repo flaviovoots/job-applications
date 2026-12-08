@@ -2098,9 +2098,9 @@ Each step: write the test, watch it fail, then make it pass.
       "Pass", with the computer's server stopped.
 - [x] 8.3 Add the run to the mobile checklist's run log: M0.1 and M0.2, with
       the commit, the phone's model and Android version, and both build ids.
-- [ ] 8.4 Add a decision log entry: the changes listed at the top of this
+- [x] 8.4 Add a decision log entry: the changes listed at the top of this
       stage, and the vendor facts checked (the workspace, `.js` specifiers
       under Jest and Metro, Hermes, Render's filtered install, EAS's
       allowance). Tick the steps.
-- [ ] Commit point: Mobile Stage M0 results (stays on `dev` until Stage M1's
+- [x] Commit point: Mobile Stage M0 results (stays on `dev` until Stage M1's
       merge).
