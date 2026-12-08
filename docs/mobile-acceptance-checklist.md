@@ -28,3 +28,5 @@ build id. Results lists each step run, for example `M0.1 pass, M0.2 fail`.
 
 | Date | Commit | Phone and Android version | Build | Results | Notes |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | e8448da | Pixel 9 Pro XL, Android 17 | 12044a3b-da8d-4228-aa45-2a7ea7b4e317 (development) | M0.1 pass | Stage M0 lines only. The build is from c08f1a9; Metro served `dev` at e8448da over Wi-Fi. The first run, at step 6.3 on 2026-12-06, failed only the `toSorted` check, which b5974a2 dropped. |
+| 2026-12-08 | e8448da | Pixel 9 Pro XL, Android 17 | 350a1fa2-604c-4495-b053-03180c76c49f (preview) | M0.2 pass | Stage M0 lines only. Built from `main`, about 70 minutes from queued to finished on the Free plan. `pnpm mobile:start` was stopped. |

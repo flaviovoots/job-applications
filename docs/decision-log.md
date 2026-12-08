@@ -1,8 +1,133 @@
 # Decision log
 
 Decisions made after the
-[design](designs/job_applications_tracker_design.md), newest first. Where an
-entry differs from the design, the entry wins.
+[design](designs/job_applications_tracker_design.md) and, from Mobile Stage M0
+on, the [mobile design](designs/mobile_app_design.md), newest first. Where an
+entry differs from its design, the entry wins.
+
+## 2026-12-08: Mobile Stage M0 results and changes to the mobile design
+
+Results of Mobile Stage M0's deploy, builds and checklist run, the vendor
+facts the mobile design's "Open Questions" left to Stage M0, and changes to
+the design made during the stage.
+
+### Deploy and builds
+
+- `main` was fast-forwarded to `e8448da`, which brought `mobile/`, the mobile
+  design and the mobile checklist. CI passed on `dev` and `main`, and
+  `/healthz` showed `e8448da` with `"db":"up"`. The server didn't change, and
+  no environment variable was added.
+- Render's build command is now
+  `corepack enable && pnpm install --frozen-lockfile --filter job-applications && pnpm build`.
+  It was changed before the merge and deployed once on `main`'s previous
+  commit, `e144243`, which still had no `mobile/`.
+- Two EAS builds, both on the personal account's project `@flaviovoots/jobs`:
+  the development build `12044a3b-da8d-4228-aa45-2a7ea7b4e317` from
+  `c08f1a9`, and the preview APK `350a1fa2-604c-4495-b053-03180c76c49f` from
+  `e8448da`. The preview build took about 70 minutes from queued to
+  finished.
+- M0.1 and M0.2 passed on a Pixel 9 Pro XL (Android 17) on `e8448da`. M0.1
+  first ran at step 6.3 on 2026-12-06 and failed only the `toSorted` check
+  (see "Hermes" below), and it was run again on `e8448da` so both run log
+  rows are from one run.
+
+### Vendor facts
+
+- **Workspace:** Expo SDK 58 (`expo` 58.1.1, React Native 0.88.1) runs from
+  the pnpm workspace with pnpm's default isolated installs. The risk table's
+  `node-linker=hoisted` fallback wasn't needed, and `shared/` isn't copied.
+- **`.js` specifiers:** neither Jest nor Metro maps a relative `.js`
+  specifier to a `.ts` file on its own. Under Jest, a `moduleNameMapper`
+  entry in `mobile/jest.config.js` drops the `.js`. Under Metro,
+  `mobile/metro.config.js` retries a relative `.js` import that fails
+  without the `.js`: the risk table's resolver rule. It also adds `shared/`
+  to `watchFolders`, so edits there reload the app while `expo start` runs.
+  `cleanBullets`, imported from `shared/bullets.js`, runs under both.
+- **Hermes:** `normalize("NFD")` with `\p{M}`, `localeCompare` with
+  `sensitivity: "base"`, `Intl.DateTimeFormat` with `timeZone` and the
+  lookbehind in `cleanBullets` work on the phone.
+  `Array.prototype.toSorted` doesn't: "undefined is not a function". Hermes
+  ships inside the app, so this follows React Native's version, not
+  Android's. The runtime check dropped `toSorted` (`b5974a2`). Shared code
+  sorts a copy with `[...list].sort(compare)`, and the stage that moves
+  `listView.ts` to `shared/` rewrites its one `toSorted` call. No polyfill.
+- **Render's filtered install:** a fresh clone of `dev`, installed with
+  `--filter job-applications`, had 324 packages, no `mobile/node_modules` and
+  no package whose name starts with `react-native`, `@react-native` or
+  `expo`, and `pnpm build` passed. After the merge, Render's
+  "Clear build cache & deploy" on `e8448da` also installed 324. CI installs
+  the whole workspace: 998.
+- **Render's build cache** keeps `node_modules`, so a cached install prints
+  no `Packages: +N` (7.6's deploy printed only "Done in 29ms"). A count check
+  on Render needs "Clear build cache & deploy".
+- **Lockfile:** since `mobile/` joined the workspace, some root lockfile
+  entries carry extra peer suffixes (`supports-color`, `terser`,
+  `babel-plugin-react-compiler`). Render's count was compared with the fresh
+  clone's, not with the previous deploy's.
+- **EAS's allowance:** the Free plan gives 15 Android builds a month (pricing
+  page, 2026-12-03), not about 30. Stage M0 used two. The Free plan's queue
+  can take over an hour.
+
+### Acceptance checklist
+
+- `docs/mobile-acceptance-checklist.md` follows the web checklist, with one
+  Android column. Its run log has one row per build, with the EAS build id
+  in a Build column. The commit is that of the JavaScript the app ran, so a
+  development build's row names the build's own commit in its notes.
+- M0.1 names the app to open ("Jobs (dev)") and the screen's expected text.
+  M0.2 runs with `pnpm mobile:start` stopped, so the APK's own JavaScript is
+  what runs.
+
+### Changes to the Stage M0 table
+
+- The SDK 58 template keeps its routes in `mobile/src/app/`, not
+  `mobile/app/`, and the app follows it. Expo Router allows only routes and
+  layouts there, so screen tests live in `mobile/src/__tests__/`.
+- `mobile/metro.config.js` is new (see "`.js` specifiers").
+- `mobile/app.config.ts` doesn't read `EXPO_PUBLIC_*` yet, and the README has
+  no `mobile/.env.local`: both move to Stage M1, since nothing reads them
+  before sign-in.
+- The template's `lint` script (ESLint through `expo lint`) is dropped, since
+  the root's oxlint and Prettier read `mobile/` too.
+- `react-native-reanimated`, `react-native-gesture-handler` and
+  `react-native-worklets` stay, at SDK 58's versions: `expo-router` depends on
+  `react-native-drawer-layout`, which needs them as peers, and without them
+  pnpm installs newer ones itself.
+- With SDK 58, `jest-expo` needs Jest 30 and React Native Testing Library 14
+  or later (30.5 and 14.1 are installed).
+- The root `.gitignore` gained the template's Expo, native and signing-key
+  lines, not only the three the table names: `mobile/.expo/`,
+  `mobile/expo-env.d.ts`, `mobile/android/`, `mobile/ios/`,
+  `mobile/.kotlin/`, `.metro-health-check*`, `*.jks`, `*.p8`, `*.p12`,
+  `*.key` and `*.pem`. `mobile/.gitignore` stays, since
+  `expo start` writes it back (an `expo-env.d.ts` line) whenever it's
+  missing.
+- The README's Android section also says Windows must list the Wi-Fi as a
+  private network, since a Node rule allowed on private networks only
+  doesn't apply on a public one.
+
+### Other changes to the mobile design
+
+- **Versions:** the template pins React 19.3.0, not 19.2.3, and TypeScript
+  6.0 in `mobile/`. The root keeps its own React (19.3.1) and TypeScript 7.
+  `react-dom` 19.3.0 stays in `mobile/`, since without it pnpm fills an
+  optional peer there with the root's React DOM 19.3.1.
+- **Variants:** an unset `APP_VARIANT` means the development variant, so
+  `pnpm mobile:start` works in Windows shells without `cross-env`. An
+  unknown value stops the config with an error, so a typo in `eas.json`
+  can't build the development package under the preview profile.
+- **Names:** the Android package is `com.voots.jobs`, with `.dev` in the
+  development variant. The schemes are `jobs` and `jobs-dev`, so the two
+  apps don't both answer one link. Both variants share the slug `jobs` and
+  build in one EAS project.
+- **Plain HTTP** comes from the `expo-build-properties` plugin
+  (`android.usesCleartextTraffic`), since the app config has no key of its
+  own for it.
+- **EAS profiles:** both pin Node (24.22.3) and pnpm (12.18.0), not only
+  `preview`.
+- **Look:** the app is light only (`userInterfaceStyle: "light"`), since the
+  design has no dark theme. It keeps Expo's placeholder icons: no stage
+  plans an icon of its own.
 
 ## 2026-12-03: Done check results and the start of real use
 

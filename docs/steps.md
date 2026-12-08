@@ -2085,18 +2085,18 @@ Each step: write the test, watch it fail, then make it pass.
 
 ### Deploy
 
-- [ ] 8.1 Merge `dev` into `main` and push (this also brings the mobile
+- [x] 8.1 Merge `dev` into `main` and push (this also brings the mobile
       design). When that deploy is live, choose Manual Deploy → "Clear build
       cache & deploy", since a cached install prints no package count. In
       that deploy's log, the build command shows `--filter job-applications`,
       and the install's package count (`Packages: +N`) matches 7.5's (324),
       so no React Native package came in. Check that `/healthz` shows
       `main`'s SHA. No new environment variables.
-- [ ] 8.2 On `main`, in `mobile/`, run
+- [x] 8.2 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android`, and install "Jobs"
       next to "Jobs (dev)". M0.2's expected result: every runtime check says
       "Pass", with the computer's server stopped.
-- [ ] 8.3 Add the run to the mobile checklist's run log: M0.1 and M0.2, with
+- [x] 8.3 Add the run to the mobile checklist's run log: M0.1 and M0.2, with
       the commit, the phone's model and Android version, and both build ids.
 - [ ] 8.4 Add a decision log entry: the changes listed at the top of this
       stage, and the vendor facts checked (the workspace, `.js` specifiers
