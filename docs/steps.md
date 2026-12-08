@@ -1926,7 +1926,10 @@ the workspace, some root lockfile entries carry extra peer suffixes
 (`supports-color`, `terser`, `babel-plugin-react-compiler`), so Render's
 filtered install may count a few more packages than before without any React
 Native one: 7.5 checks the package names, and 8.1 compares Render's count with
-7.5's, not with the previous deploy's.
+7.5's, not with the previous deploy's; Render's build cache keeps
+`node_modules`, so a cached install prints no `Packages: +N` (7.6's printed
+only "Done in 29ms"), and 8.1 clears the cache for one deploy to get the
+count.
 
 ### Start
 
@@ -2068,25 +2071,27 @@ Each step: write the test, watch it fail, then make it pass.
       checklist: a steps table with one Android column, the lines M0.1 and
       M0.2, and an empty run log.
 - [x] Commit point: CI, README and mobile checklist.
-- [ ] 7.4 Push `dev` and check that CI passes.
-- [ ] 7.5 Check the filtered install in a fresh clone outside the repository:
+- [x] 7.4 Push `dev` and check that CI passes.
+- [x] 7.5 Check the filtered install in a fresh clone outside the repository:
       `git clone -b dev <repository> <folder>`, then, in the clone,
       `pnpm install --frozen-lockfile --filter job-applications` and
       `pnpm build`. The build passes, `mobile/node_modules` doesn't exist,
       and no folder in `node_modules/.pnpm` starts with `react-native`,
       `@react-native` or `expo`. Note the install's package count
       (`Packages: +N`), then delete the clone.
-- [ ] 7.6 In Render's build command, add `--filter job-applications` after
+- [x] 7.6 In Render's build command, add `--filter job-applications` after
       `--frozen-lockfile`. Choose "Deploy latest commit" (`main`, still
       without `mobile/`) and check that `/healthz` answers `"db":"up"`.
 
 ### Deploy
 
 - [ ] 8.1 Merge `dev` into `main` and push (this also brings the mobile
-      design). In Render's deploy log, the install's package count
-      (`Packages: +N`) matches 7.5's, so no React Native package came in.
-      Check that `/healthz` shows `main`'s SHA. No new environment
-      variables.
+      design). When that deploy is live, choose Manual Deploy → "Clear build
+      cache & deploy", since a cached install prints no package count. In
+      that deploy's log, the build command shows `--filter job-applications`,
+      and the install's package count (`Packages: +N`) matches 7.5's (324),
+      so no React Native package came in. Check that `/healthz` shows
+      `main`'s SHA. No new environment variables.
 - [ ] 8.2 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android`, and install "Jobs"
       next to "Jobs (dev)". M0.2's expected result: every runtime check says
