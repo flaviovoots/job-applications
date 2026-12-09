@@ -2179,7 +2179,11 @@ recursive `mkdir` returns a `\\?\` path, so the module's folders were created
 before running it (3.2); the module's TypeScript is one `index.ts`, without
 `src/` (3.3); `signIn` sends no nonce, which Google's guide marks optional and
 the server's verifier doesn't check, and calls `getCredential` on the UI
-thread, as Google's sample does; `signOut` also rejects with `FAILED` (3.3).
+thread, as Google's sample does; `signOut` also rejects with `FAILED` (3.3);
+`getConfig()` reads the variables on each call instead of once at import, so
+modules that import it load in tests without them (4.2); an answer that isn't
+JSON (Render's loading page, a proxy's error page) throws a `NetworkError`,
+as the web app's `apiFetch` treats it as unreachable (4.3).
 
 ### Start
 
@@ -2311,8 +2315,8 @@ each build is one of the Free plan's 15 a month.
 - [x] 3.4 In `mobile/`, run `pnpm expo install --check` and
       `pnpm dlx expo-doctor`. Then, from the root, run `pnpm check`,
       `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: native parts of sign-in.
-- [ ] 3.5 Push `dev` and check that CI passes. In `mobile/`, run
+- [x] Commit point: native parts of sign-in.
+- [x] 3.5 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       third build). The queue can take over an hour; section 4 needs no
       phone, so write it meanwhile. If the build fails, its Gradle log
@@ -2323,24 +2327,26 @@ each build is one of the Free plan's 15 a month.
 From 4.2 on, each step: write the test, watch it fail, then make it pass. The
 tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
 
-- [ ] 4.1 Type `mobile/.env.example`, listing `EXPO_PUBLIC_API_URL` and
+- [x] 4.1 Type `mobile/.env.example`, listing `EXPO_PUBLIC_API_URL` and
       `EXPO_PUBLIC_GOOGLE_CLIENT_ID` with a comment each. Then create
       `mobile/.env.local` (ignored by `*.local`: check that `git status`
       doesn't list it) with `EXPO_PUBLIC_API_URL=http://<LAN address>:3000`,
-      the Wi-Fi adapter's IPv4 address from `ipconfig`, and
+      the IPv4 address of the adapter that has a default gateway in
+      `ipconfig` (Ethernet on this computer; never a `vEthernet` adapter,
+      which WSL and Hyper-V add and the phone can't reach), and
       `EXPO_PUBLIC_GOOGLE_CLIENT_ID` set to the web client id, the value of
       `GOOGLE_CLIENT_ID` in `.env`.
-- [ ] 4.2 `mobile/src/config.test.ts`, then `config.ts`: reads both
+- [x] 4.2 `mobile/src/config.test.ts`, then `config.ts`: reads both
       variables as `process.env.EXPO_PUBLIC_…` (the form Expo's Babel
       preset replaces at bundle time), drops a trailing slash from the URL,
       and throws an error naming any variable that is missing.
-- [ ] 4.3 `mobile/src/api.test.ts`, then `api.ts`:
+- [x] 4.3 `mobile/src/api.test.ts`, then `api.ts`:
       `apiFetch(path, { method, body, token })` sends JSON, with
       `Authorization: Bearer <token>` when a token is given, waits up to 90
       seconds (Render's cold start), and returns the parsed body (nothing on
       204). A non-2xx answer throws an `ApiError` with the status and the
-      server's `error` message; a network failure or the timeout throws a
-      `NetworkError`.
+      server's `error` message; a network failure, the timeout or an answer
+      that isn't JSON throws a `NetworkError`.
 - [ ] Commit point: app config and API client.
 - [ ] 4.4 `mobile/src/auth/storage.test.ts`, then `storage.ts`: get, save
       and erase the token and the email in SecureStore. `getDeviceId()`
@@ -2385,7 +2391,8 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
 - [ ] 5.1 When 3.5's build has finished, install it from its page over the
       old "Jobs (dev)" (same package and signing key, so it updates in
       place).
-- [ ] 5.2 With the phone and the computer on the same Wi-Fi, run
+- [ ] 5.2 With the phone on the Wi-Fi of the router the computer is
+      plugged into, run
       `pnpm dev:server` and `pnpm mobile:start` (Stage M0's firewall rule
       allows Node itself, on any port). Open "Jobs (dev)" and sign in with
       the author's account (`.env`'s allowlist, `jobs_dev`). "Signed in as"
