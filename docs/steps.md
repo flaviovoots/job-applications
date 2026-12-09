@@ -2104,3 +2104,353 @@ Each step: write the test, watch it fail, then make it pass.
       allowance). Tick the steps.
 - [x] Commit point: Mobile Stage M0 results (stays on `dev` until Stage M1's
       merge).
+
+## Mobile Stage M1: Google sign-in on Android and bearer tokens
+
+Goal: the Android app signs in with Google through a local Expo module that
+calls Android's Credential Manager, trades the ID token for a bearer token
+from `POST /auth/mobile/google`, keeps the token in SecureStore, shows the
+signed-in email and signs out; every `/api` route accepts the token, while the
+web app's cookie sessions and write guard work as before; the server part runs
+on `https://jobs.<domain>` with CI passing; and, on production with the second
+account, M1.5 passes on desktop before the preview APK is installed, then M1.1
+to M1.4 pass in that APK on the author's phone. Target: 2026-12-20.
+
+Decided during the stage (recorded in the decision log at 8.5): the runtime
+check moves from `src/app/index.tsx` to `src/app/runtime-check.tsx`, opened
+from a "Runtime check" link on the sign-in and signed-in screens, so M0.1 and
+M0.2 still run, and their step text says how to open it (4.8, 6.2);
+`index.tsx` becomes the signed-in screen (the email and "Sign out") until
+Stage M2's list replaces it (4.8); a device document's `_id` is the phone's
+device id, as in the design's table, so a sign-in by another account with the
+same device id replaces the document (the new `userId` and `email`,
+`lastAppliedSeq` back to 0) instead of adding one, and the first account's
+token stops working (2.3); `mobiledevices` gains `deviceName`, which the
+design's sign-in body sends but its table leaves out, so Atlas shows which
+phone a document belongs to; the phone sends `Platform.constants.Model`, so
+no `expo-device` (2.1, 4.5); the device id comes from `expo-crypto`'s
+`randomUUID()`, not from a global `crypto` (3.1, 4.4); any `Authorization`
+header makes `requireAuth` use the token only, while the write guard skips
+its `Origin` check only for `Bearer `, so a request that skips the check is
+never signed in by its cookie (2.2, 2.4); `POST /auth/mobile/logout` checks
+the token through `requireAuth`, and a cookie without a token gets 401 (2.5);
+the token helpers and the model get their own `server/test/devices.test.ts`
+(2.1); `app.config.ts` doesn't read `EXPO_PUBLIC_*`: Expo's Babel preset
+writes them into the JavaScript at bundle time, `src/config.ts` reads them,
+`mobile/.env.example` lists them, and the preview profile names its EAS
+environment (4.1, 4.2, 6.3); the module also exports `signOut()`, which
+clears Credential Manager's state, and its Kotlin has no automated test (it
+calls Google, like `googleVerifier.ts`), while everything above it is tested
+with the module mocked (3.3); the signed-in state lives in an `AuthProvider`
+context, since TanStack Query comes with Stage M2's local queries (4.6); at
+start, a network error or a 5xx from `GET /api/me` keeps the stored email
+signed in, and only a 401 signs out (4.5); sign-out erases the token even
+when `POST /auth/mobile/logout` fails, as the design's offline sign-out does
+(4.5); the stage plans two EAS builds, the development build (3.5) and the
+preview APK (7.7), and the development build starts once the native parts are
+in, so its queue runs while the JavaScript is written; the M1 lines run in
+order, each starting where the one before leaves the app (6.2).
+
+### Start
+
+- [x] 0.1 Write these steps.
+- [ ] Commit point: Mobile Stage M1 steps.
+
+### Machine and Google Cloud
+
+- [ ] 1.1 On each computer used, from outside the repository, upgrade EAS
+      CLI: `npm i -g eas-cli`. Check that `eas --version` prints 28.2.0 or
+      later.
+- [ ] 1.2 In `mobile/`, run `eas credentials --platform android` and choose
+      the `development` profile. Check that it names `com.voots.jobs.dev`,
+      and note its keystore's SHA-1 fingerprint. Run it again with the
+      `preview` profile: it names `com.voots.jobs` and shows the keystore
+      EAS made at Stage M0's preview build (8.2). Note that SHA-1 too, then
+      exit without changing anything. Fingerprints aren't secret; keep both
+      next to the client id in the password manager.
+- [ ] 1.3 In the Google Cloud project from Stage 2, under Google Auth
+      Platform → Clients, create two OAuth clients of type Android: package
+      `com.voots.jobs.dev` with the development SHA-1, and `com.voots.jobs`
+      with the preview SHA-1. The app never uses their ids: it asks for the
+      web client id, and Google recognizes the app by its package name and
+      signing key. The web client and the consent screen don't change. A
+      new client can take from minutes to a few hours to start working.
+- [ ] 1.4 Pick the versions of `androidx.credentials:credentials`,
+      `androidx.credentials:credentials-play-services-auth` and
+      `com.google.android.libraries.identity.googleid:googleid`: the newest
+      stable release of each, from Android's Jetpack release notes and
+      Google's Maven repository. If a release asks for a newer `compileSdk`
+      than Expo SDK 58 builds with, take the newest one that doesn't. Note
+      them for 3.3 and the decision log (the design's "Versions" table
+      leaves them to this stage).
+
+### Server
+
+Each step: write the test, watch it fail, then make it pass. The tests send
+requests as the phone does: JSON, with no `Origin` and no cookie.
+
+- [ ] 2.1 `server/test/devices.test.ts`, then `server/src/auth/devices.ts`.
+      `makeToken()` gives `jat_` followed by 43 base64url characters (32
+      random bytes), different on each call; `hashToken(token)` gives the
+      token's SHA-256 in hex. The `MobileDevice` model (collection
+      `mobiledevices`) has the design's fields plus `deviceName`: `_id` (the
+      phone's device id, a string), `userId`, `email`, `deviceName`,
+      `tokenHash` with a unique index, `lastAppliedSeq` (default 0),
+      `createdAt`, `lastSeenAt`, and `expiresAt` with a TTL index that
+      removes a document at that time.
+- [ ] 2.2 `server/test/security.test.ts`, then `writeGuard` in
+      `security.ts`. Two kinds of request skip the `Origin` check but must
+      still send JSON: one with an `Authorization` header starting
+      `Bearer `, and `POST /auth/mobile/google`. Cases: a JSON POST with
+      `Authorization: Bearer x` and no `Origin` passes (204), and the same
+      with a form body gets 415; a JSON POST to `/auth/mobile/google` with
+      no `Origin` passes; a POST with only a cookie, and one with
+      `Authorization: Basic x`, still get 403 without `Origin`. The small
+      test app gains a route at `/auth/mobile/google`.
+- [ ] 2.3 `server/test/mobileAuth.test.ts`, then `server/src/auth/mobile.ts`,
+      mounted at `/auth/mobile` (route M1 in the design).
+      `POST /auth/mobile/google` with
+      `{ idToken: "valid:alice@example.com", deviceId, deviceName }` gives
+      200 `{ token, email }`, sets no cookie and stores no session; the
+      device document holds `hashToken(token)`, never the token, and
+      `expiresAt` is 90 days after `lastSeenAt`. With `/auth/google`'s
+      messages and log lines: a missing or empty `idToken` gives 400
+      "Missing credential", a bad ID token 401 "Invalid sign-in token", and
+      an unverified email or one not on the list 403 "Not allowed". A
+      `deviceId` that isn't a UUID, or a `deviceName` that isn't a string of
+      1 to 100 characters, gives 400 "Invalid device". Signing in again with
+      the same `deviceId` and account replaces the hash and keeps
+      `lastAppliedSeq` (set to 5 first); with the same `deviceId` and
+      another account, the document is replaced: the new `userId` and
+      `email`, and `lastAppliedSeq` 0.
+- [ ] Commit point: mobile sign-in route.
+- [ ] 2.4 `mobileAuth.test.ts`, then `requireAuth.ts`. A request with an
+      `Authorization` header is signed in by its token only. With a token
+      from `/auth/mobile/google`, `GET /api/me` gives `{ email }`,
+      `GET /api/applications` and `GET /api/export` answer 200, and
+      `POST /api/applications` with no `Origin` creates an application. A
+      wrong token, `Bearer` with nothing after it, or `Basic x` gives 401
+      "Not signed in", even with a valid cookie from `/auth/google`. A
+      replaced token (both cases in 2.3) gives 401. Once the email leaves
+      the allowlist, the token gives 401 and the device document is gone.
+      `req.user` gains `deviceId` (`server/src/types/express.d.ts`).
+      `lastSeenAt` and `expiresAt` move only when `lastSeenAt` is more than
+      an hour old (with a fake `Date`). `auth.test.ts`'s cookie cases pass
+      unchanged.
+- [ ] 2.5 `mobileAuth.test.ts`, then route M2 in `mobile.ts`.
+      `POST /auth/mobile/logout` with the token gives 204 and deletes the
+      device document, after which the token gives 401. With no token, or
+      with only a cookie, it gives 401.
+- [ ] 2.6 `mobileAuth.test.ts`: with the logs going to an array, sign in at
+      `/auth/mobile/google`, then call `GET /api/me` with the token. No log
+      line holds the token or the email.
+- [ ] 2.7 Run `pnpm check`.
+- [ ] Commit point: bearer tokens and mobile sign-out.
+
+### Native parts
+
+The development build (3.5) carries every native part of this stage, so they
+all come before it. A Kotlin compile error shows only in an EAS build, and
+each build is one of the Free plan's 15 a month.
+
+- [ ] 3.1 In `mobile/`, run `pnpm expo install expo-secure-store expo-crypto`.
+      `expo install` can't edit `app.config.ts`, so add the
+      `expo-secure-store` plugin by hand, test first in `app.config.test.ts`
+      (both variants have it). Check in its docs that its Android backup
+      option (`configureAndroidBackup`, on by default) keeps SecureStore out
+      of Android's backup, since a restored entry can't be decrypted on
+      another phone.
+- [ ] 3.2 In `mobile/`, generate the local module with
+      `pnpm create expo-module --local`, named `google-sign-in`, with the
+      native module name `GoogleSignIn`. It lands in
+      `mobile/modules/google-sign-in/`, where Expo's autolinking finds it.
+      Review each generated file line by line, then trim it to Android:
+      delete `ios/`, the web files and the example view.
+- [ ] 3.3 Type the module (see "Decided after the draft" in the design). In
+      `android/build.gradle`, the three libraries at 1.4's versions. In
+      `GoogleSignInModule.kt`, `signIn(serverClientId)`, an async function
+      on a coroutine that asks Credential Manager with
+      `GetSignInWithGoogleOption` (the "Sign in with Google" flow, which
+      lists the Google accounts on the phone) and resolves with the ID token
+      from `GoogleIdTokenCredential`, rejecting with the code `CANCELLED`
+      when the user closes the sheet and `FAILED` otherwise; and
+      `signOut()`, which calls `clearCredentialState`, as Google's guide
+      asks at sign-out. `index.ts` types both functions over
+      `requireNativeModule("GoogleSignIn")`. Compare the Kotlin with the
+      sample in Google's Credential Manager guide before the build.
+- [ ] 3.4 In `mobile/`, run `pnpm expo install --check` and
+      `pnpm dlx expo-doctor`. Then, from the root, run `pnpm check`,
+      `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: native parts of sign-in.
+- [ ] 3.5 Push `dev` and check that CI passes. In `mobile/`, run
+      `eas build --profile development --platform android` (December's
+      third build). The queue can take over an hour; section 4 needs no
+      phone, so write it meanwhile. If the build fails, its Gradle log
+      names the Kotlin line.
+
+### Sign-in in the app
+
+From 4.2 on, each step: write the test, watch it fail, then make it pass. The
+tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
+
+- [ ] 4.1 Type `mobile/.env.example`, listing `EXPO_PUBLIC_API_URL` and
+      `EXPO_PUBLIC_GOOGLE_CLIENT_ID` with a comment each. Then create
+      `mobile/.env.local` (ignored by `*.local`: check that `git status`
+      doesn't list it) with `EXPO_PUBLIC_API_URL=http://<LAN address>:3000`,
+      the Wi-Fi adapter's IPv4 address from `ipconfig`, and
+      `EXPO_PUBLIC_GOOGLE_CLIENT_ID` set to the web client id, the value of
+      `GOOGLE_CLIENT_ID` in `.env`.
+- [ ] 4.2 `mobile/src/config.test.ts`, then `config.ts`: reads both
+      variables as `process.env.EXPO_PUBLIC_…` (the form Expo's Babel
+      preset replaces at bundle time), drops a trailing slash from the URL,
+      and throws an error naming any variable that is missing.
+- [ ] 4.3 `mobile/src/api.test.ts`, then `api.ts`:
+      `apiFetch(path, { method, body, token })` sends JSON, with
+      `Authorization: Bearer <token>` when a token is given, waits up to 90
+      seconds (Render's cold start), and returns the parsed body (nothing on
+      204). A non-2xx answer throws an `ApiError` with the status and the
+      server's `error` message; a network failure or the timeout throws a
+      `NetworkError`.
+- [ ] Commit point: app config and API client.
+- [ ] 4.4 `mobile/src/auth/storage.test.ts`, then `storage.ts`: get, save
+      and erase the token and the email in SecureStore. `getDeviceId()`
+      makes a UUID with `expo-crypto`'s `randomUUID()` on its first call,
+      stores it, and returns the same one after.
+- [ ] 4.5 `mobile/src/auth/session.test.ts`, then `session.ts`. `signIn()`
+      gets an ID token from the module with the web client id, sends
+      `POST /auth/mobile/google` with `{ idToken, deviceId, deviceName }`
+      (`Platform.constants.Model`), stores the token and email, and gives
+      `{ kind: "signedIn", email }`; a closed sheet gives `"cancelled"`, a
+      403 `"refused"`, anything else `"failed"`. `checkSession()`: no token
+      means signed out; `GET /api/me` answering 200 means signed in with its
+      email (stored again); a 401 erases the token and email and means
+      signed out; a network error or a 5xx means signed in with the stored
+      email, so the app opens offline. `signOut()` sends
+      `POST /auth/mobile/logout` with the token, then erases the token and
+      email and calls the module's `signOut()`, even when the request
+      fails. The device id stays.
+- [ ] 4.6 `mobile/src/auth/AuthProvider.test.tsx`, then `AuthProvider.tsx`: a
+      context holding `loading`, `signedOut`, or `signedIn` with the email,
+      which runs `checkSession()` once at start and gives the screens
+      `signIn` and `signOut`.
+- [ ] 4.7 `mobile/src/__tests__/sign-in.test.tsx`, then `src/app/sign-in.tsx`:
+      a "Sign in with Google" button, disabled while signing in; `refused`
+      shows "This Google account is not allowed to use this app." and
+      `failed` "Sign-in failed. Try again." (the web app's messages);
+      `cancelled` shows nothing. Below the button, a "Runtime check" link.
+- [ ] 4.8 `mobile/src/__tests__/layout.test.tsx` (Expo Router's
+      `renderRouter`), then `src/app/_layout.tsx` and `index.tsx`. Signed
+      out, the app shows the sign-in screen. Signed in, `index.tsx` shows
+      "Signed in as <email>", a "Sign out" button and a "Runtime check"
+      link, and Sign out leads back to the sign-in screen. `_layout.tsx`
+      wraps the stack in `AuthProvider` and guards the two screens with
+      `Stack.Protected`. The runtime check moves to
+      `src/app/runtime-check.tsx`, open signed in or not, and
+      `index.test.tsx` becomes `runtime-check.test.tsx`.
+- [ ] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: sign-in in the app.
+
+### On the phone
+
+- [ ] 5.1 When 3.5's build has finished, install it from its page over the
+      old "Jobs (dev)" (same package and signing key, so it updates in
+      place).
+- [ ] 5.2 With the phone and the computer on the same Wi-Fi, run
+      `pnpm dev:server` and `pnpm mobile:start` (Stage M0's firewall rule
+      allows Node itself, on any port). Open "Jobs (dev)" and sign in with
+      the author's account (`.env`'s allowlist, `jobs_dev`). "Signed in as"
+      and the email show: the ID token from Credential Manager passed the
+      unchanged verifier, the design's last open question. The server's log
+      has `auth.signin`, and in Atlas, `jobs_dev`'s `mobiledevices` holds
+      one document, with a `tokenHash` and the phone's model as
+      `deviceName`.
+- [ ] 5.3 Close the app (swipe it out of the recent apps) and open it: still
+      signed in. Open the runtime check: every check says "Pass". Sign out:
+      the sign-in screen, and the document is gone from `jobs_dev`'s
+      `mobiledevices`.
+
+### Docs, checklist and EAS environment
+
+- [ ] 6.1 Type the README's mobile additions: `mobile/.env.local` and its two
+      variables (the LAN address, and that sign-in needs `pnpm dev:server`
+      running), the two Android OAuth clients (package name and SHA-1 from
+      `eas credentials`, needed again if EAS's signing key ever changes),
+      and the preview build's EAS environment variables (6.3).
+- [ ] 6.2 In `docs/mobile-acceptance-checklist.md`, change M0.1 and M0.2 to
+      open the runtime check from the sign-in screen's "Runtime check"
+      link, and add M1.1 to M1.5 from the design's Stage M1 lines, each
+      starting where the line before leaves the app, so they run in order.
+      M1.1 signs in with the second account ("Signed in as" and its email).
+      M1.2 signs out, then tries the third account (the refusal message, on
+      the sign-in screen). M1.3 signs in with the second account and signs
+      out (the sign-in screen). M1.4 signs in, redeploys on Render, then
+      closes and reopens the app (still signed in, with no account sheet).
+      M1.5, on desktop, with "—" in the Android column, signs in to the web
+      app with the second account, adds an application and signs out (the
+      header shows the email, the list the application, then the sign-in
+      page).
+- [ ] 6.3 In `mobile/eas.json`, give the preview profile
+      `"environment": "preview"`. Then, in `mobile/`, create its two
+      variables in EAS, with plain-text visibility since both end up in the
+      APK:
+      `eas env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://jobs.<domain> --visibility plaintext`,
+      and the same for `EXPO_PUBLIC_GOOGLE_CLIENT_ID` with the web client
+      id. Check them with `eas env:list --environment preview`. EAS doesn't
+      upload `mobile/.env.local`, which Git ignores, so the LAN address
+      can't reach the preview build.
+- [ ] 6.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: README, mobile checklist and EAS environment.
+- [ ] 6.5 Push `dev` and check that CI passes.
+
+### Deploy
+
+The server part ships first: it is deployed, and the web line M1.5 passes,
+before the preview APK that uses it is installed ("Data safety, rollout and
+rollback" in the design).
+
+- [ ] 7.1 On `https://jobs.<domain>`, with the author's account, take an
+      export, since this stage changes what the server writes.
+- [ ] 7.2 Merge `dev` into `main` and push (this also brings Stage M0's
+      results). Check that CI passes on `main` and that `/healthz` shows
+      `main`'s SHA with `"db":"up"`. No new environment variables.
+- [ ] 7.3 Choose Manual Deploy → "Clear build cache & deploy", since a cached
+      install prints no package count. The install's `Packages: +N` is
+      still 324 (the server gained no package). If it isn't, check the
+      package names as in Stage M0's 7.5 before going on.
+- [ ] 7.4 In Atlas's Indexes tab for `jobs_prod`, check that
+      `mobiledevices`, made by Mongoose at startup, has `tokenHash_1`
+      (unique) and the TTL index `expiresAt_1`, next to `_id_`.
+- [ ] 7.5 In Render's environment variables, add the second account to
+      `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
+      answers `"db":"up"` with the same commit.
+- [ ] 7.6 On desktop, run M1.5. Then, still with the second account, move
+      its application to Trash and delete it forever, so the account holds
+      nothing.
+- [ ] 7.7 On `main`, in `mobile/`, run
+      `eas build --profile preview --platform android` (December's fourth
+      build). Install "Jobs" over Stage M0's (same package and signing
+      key).
+
+### Checklist run
+
+- [ ] 8.1 On the phone, in Settings → Passwords & accounts, check that the
+      second and third accounts are there, and add any that isn't, so
+      Google's sheet offers them (M1.2 uses the third, which isn't on the
+      list).
+- [ ] 8.2 With `pnpm mobile:start` stopped, run M1.1 to M1.4 in order in
+      "Jobs". M1.4's redeploy is one "Deploy latest commit" in Render; wait
+      for `/healthz` before reopening the app.
+- [ ] 8.3 In Render's environment variables, remove the second account from
+      `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
+      `"db":"up"`, open "Jobs", which M1.4 left signed in: the sign-in
+      screen (CUJ M8). In Atlas, `jobs_prod`'s `mobiledevices` holds no
+      document with the second account's email.
+- [ ] 8.4 Add the run to the mobile checklist's run log: a row for the
+      preview APK (M1.1 to M1.4, with its build id) and one for the desktop
+      browser (M1.5, with the browser's version, and "—" as the build).
+- [ ] 8.5 Add a decision log entry: the changes listed at the top of this
+      stage, the deploy (7.2 to 7.4), both build ids, 1.4's versions, the
+      vendor facts checked (the ID token's audience at 5.2, EAS's
+      environment variables) and the run (7.6, 8.2, 8.3). Tick the steps.
+- [ ] Commit point: Mobile Stage M1 results (stays on `dev` until Stage M2's
+      merge).
