@@ -41,3 +41,12 @@ mobileDeviceSchema.index({ tokenHash: 1 }, { unique: true });
 mobileDeviceSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const MobileDevice = mongoose.model("MobileDevice", mobileDeviceSchema);
+
+// The TTL monitor runs about once a minute, so an expired document may still
+// be there: the look-up skips it.
+export function findDeviceByToken(token: string, now: Date) {
+  return MobileDevice.findOne({
+    tokenHash: hashToken(token),
+    expiresAt: { $gt: now },
+  });
+}

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { HttpError } from "../http/errors.js";
 import { MobileDevice, expiresAfter, hashToken, makeToken } from "./devices.js";
+import { requireAuth } from "./requireAuth.js";
 import { allowedIdentity, type AuthRouterDeps } from "./routes.js";
 
 // The phone makes its device id with a UUID function that writes lowercase.
@@ -55,6 +56,17 @@ export function mobileAuthRouter(deps: AuthRouterDeps): Router {
     }
     req.log.info("auth.signin");
     res.json({ token, email: identity.email });
+  });
+
+  // Signs out this phone only. A web session's cookie gets no deviceId from
+  // requireAuth, so it can't sign a phone out.
+  router.post("/logout", requireAuth(deps.getAllowlist), async (req, res) => {
+    const deviceId = req.user?.deviceId;
+    if (deviceId === undefined) {
+      throw new HttpError(401, "Not signed in");
+    }
+    await MobileDevice.deleteOne({ _id: deviceId });
+    res.status(204).end();
   });
 
   return router;

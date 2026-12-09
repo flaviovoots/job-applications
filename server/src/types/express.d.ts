@@ -10,8 +10,9 @@ declare module "express-session" {
 declare global {
   namespace Express {
     interface Request {
-      // Set by requireAuth, so every /api route can read it.
-      user?: { id: string; email: string };
+      // Set by requireAuth, so every /api route can read it. deviceId is set
+      // only for a phone's request, signed in by its bearer token.
+      user?: { id: string; email: string; deviceId?: string };
     }
   }
 }

@@ -2227,8 +2227,8 @@ requests as the phone does: JSON, with no `Origin` and no cookie.
       `lastAppliedSeq` (set to 5 first); with the same `deviceId` and
       another account, the document is replaced: the new `userId` and
       `email`, and `lastAppliedSeq` 0.
-- [ ] Commit point: mobile sign-in route.
-- [ ] 2.4 `mobileAuth.test.ts`, then `requireAuth.ts`. A request with an
+- [x] Commit point: mobile sign-in route.
+- [x] 2.4 `mobileAuth.test.ts`, then `requireAuth.ts`. A request with an
       `Authorization` header is signed in by its token only. With a token
       from `/auth/mobile/google`, `GET /api/me` gives `{ email }`,
       `GET /api/applications` and `GET /api/export` answer 200, and
@@ -2241,15 +2241,15 @@ requests as the phone does: JSON, with no `Origin` and no cookie.
       `lastSeenAt` and `expiresAt` move only when `lastSeenAt` is more than
       an hour old (with a fake `Date`). `auth.test.ts`'s cookie cases pass
       unchanged.
-- [ ] 2.5 `mobileAuth.test.ts`, then route M2 in `mobile.ts`.
+- [x] 2.5 `mobileAuth.test.ts`, then route M2 in `mobile.ts`.
       `POST /auth/mobile/logout` with the token gives 204 and deletes the
       device document, after which the token gives 401. With no token, or
       with only a cookie, it gives 401.
-- [ ] 2.6 `mobileAuth.test.ts`: with the logs going to an array, sign in at
+- [x] 2.6 `mobileAuth.test.ts`: with the logs going to an array, sign in at
       `/auth/mobile/google`, then call `GET /api/me` with the token. No log
       line holds the token or the email.
-- [ ] 2.7 Run `pnpm check`.
-- [ ] Commit point: bearer tokens and mobile sign-out.
+- [x] 2.7 Run `pnpm check`.
+- [x] Commit point: bearer tokens and mobile sign-out.
 
 ### Native parts
 
