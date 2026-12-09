@@ -26,6 +26,20 @@ function allowsPlainHttp(config: ExpoConfig): boolean {
   );
 }
 
+// The options given to the expo-secure-store plugin, or undefined without it.
+function secureStoreOptions(config: ExpoConfig): unknown {
+  for (const plugin of config.plugins ?? []) {
+    if (
+      Array.isArray(plugin) &&
+      plugin.length === 2 &&
+      plugin[0] === "expo-secure-store"
+    ) {
+      return plugin[1];
+    }
+  }
+  return undefined;
+}
+
 describe("app config", () => {
   it("gives the preview variant its package name, name and HTTPS only", () => {
     const config = configFor("preview");
@@ -45,6 +59,17 @@ describe("app config", () => {
       expect(config.name).toBe("Jobs (dev)");
       expect(config.scheme).toBe("jobs-dev");
       expect(allowsPlainHttp(config)).toBe(true);
+    },
+  );
+
+  // A SecureStore entry restored from Android's backup can't be decrypted:
+  // its key left the Android Keystore with the uninstalled app.
+  it.each(["preview", "development"])(
+    "keeps SecureStore out of Android's backup in the %s variant",
+    (variant) => {
+      expect(secureStoreOptions(configFor(variant))).toEqual({
+        configureAndroidBackup: true,
+      });
     },
   );
 

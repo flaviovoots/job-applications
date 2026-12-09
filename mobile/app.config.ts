@@ -74,6 +74,8 @@ export default function appConfig(): ExpoConfig {
           imageWidth: 76,
         },
       ],
+      // Keeps SecureStore's entries out of Android's backup (see the test).
+      ["expo-secure-store", { configureAndroidBackup: true }],
       ...(variant.plainHttp ? [allowPlainHttp] : []),
     ],
     experiments: {

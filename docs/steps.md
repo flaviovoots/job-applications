@@ -2153,7 +2153,33 @@ order, each starting where the one before leaves the app (6.2); the
 Credential Manager libraries are `androidx.credentials:credentials` and
 `credentials-play-services-auth` 1.6.0 (2026-04-08) and `googleid` 1.2.1, the
 newest stable releases on Google's Maven on 2026-12-09, skipping the 1.7.0
-alphas; 1.6.0's notes name no `compileSdk` requirement (1.4).
+alphas; 1.6.0's notes name no `compileSdk` requirement (1.4); the two
+sign-ins share `allowedIdentity()` in `server/src/auth/routes.ts`, the device
+id must be a lowercase UUID, and `deviceName` is trimmed (2.3);
+`findDeviceByToken` skips a document whose `expiresAt` has passed, since
+MongoDB's TTL monitor runs only about once a minute (2.4); the write guard
+answers 415 to a POST without a JSON body, so `apiFetch` sends a JSON body on
+every POST, `{}` when there is nothing to send, as at sign-out (4.3); the
+`expo-secure-store` plugin sets `configureAndroidBackup: true`, its default,
+so the test pins it: the plugin's rules keep SecureStore out of Android's
+backup, whose restored entries can't be decrypted, and with backup rules of
+our own the option would be `false` and those rules would exclude the
+`sharedpref` domain's `SecureStore` by hand (3.1); pnpm 12 refuses releases
+less than a day old, so installing `expo-secure-store` 58.0.4 and moving to
+Expo's patch release of 2026-12-08, which `expo install --check` asked for
+(`expo` 58.1.2, `react-native` 0.88.2, `expo-router` 58.0.35,
+`expo-status-bar` 58.0.6, `react-native-screens` 4.31.0), added
+`minimumReleaseAgeExclude` entries to `pnpm-workspace.yaml`, removed in the
+next commit once the versions are a day old (3.1, 3.4); the module is
+generated with `--platform android --features AsyncFunction --barrel` and the
+Kotlin package `com.voots.jobs.googlesignin`, so the trim deleted only the
+template's own `CHANGELOG.md` and `LICENSE` and a web stub (3.2);
+`create-expo-module` 58.0.5 loops forever on Windows under Node 24, whose
+recursive `mkdir` returns a `\\?\` path, so the module's folders were created
+before running it (3.2); the module's TypeScript is one `index.ts`, without
+`src/` (3.3); `signIn` sends no nonce, which Google's guide marks optional and
+the server's verifier doesn't check, and calls `getCredential` on the UI
+thread, as Google's sample does; `signOut` also rejects with `FAILED` (3.3).
 
 ### Start
 
@@ -2257,20 +2283,20 @@ The development build (3.5) carries every native part of this stage, so they
 all come before it. A Kotlin compile error shows only in an EAS build, and
 each build is one of the Free plan's 15 a month.
 
-- [ ] 3.1 In `mobile/`, run `pnpm expo install expo-secure-store expo-crypto`.
+- [x] 3.1 In `mobile/`, run `pnpm expo install expo-secure-store expo-crypto`.
       `expo install` can't edit `app.config.ts`, so add the
       `expo-secure-store` plugin by hand, test first in `app.config.test.ts`
       (both variants have it). Check in its docs that its Android backup
       option (`configureAndroidBackup`, on by default) keeps SecureStore out
       of Android's backup, since a restored entry can't be decrypted on
       another phone.
-- [ ] 3.2 In `mobile/`, generate the local module with
+- [x] 3.2 In `mobile/`, generate the local module with
       `pnpm create expo-module --local`, named `google-sign-in`, with the
       native module name `GoogleSignIn`. It lands in
       `mobile/modules/google-sign-in/`, where Expo's autolinking finds it.
       Review each generated file line by line, then trim it to Android:
       delete `ios/`, the web files and the example view.
-- [ ] 3.3 Type the module (see "Decided after the draft" in the design). In
+- [x] 3.3 Type the module (see "Decided after the draft" in the design). In
       `android/build.gradle`, the three libraries at 1.4's versions. In
       `GoogleSignInModule.kt`, `signIn(serverClientId)`, an async function
       on a coroutine that asks Credential Manager with
@@ -2282,7 +2308,7 @@ each build is one of the Free plan's 15 a month.
       asks at sign-out. `index.ts` types both functions over
       `requireNativeModule("GoogleSignIn")`. Compare the Kotlin with the
       sample in Google's Credential Manager guide before the build.
-- [ ] 3.4 In `mobile/`, run `pnpm expo install --check` and
+- [x] 3.4 In `mobile/`, run `pnpm expo install --check` and
       `pnpm dlx expo-doctor`. Then, from the root, run `pnpm check`,
       `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: native parts of sign-in.

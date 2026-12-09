@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.voots.jobs.googlesignin'
+version = '0.1.0'
+
+android {
+  namespace "com.voots.jobs.googlesignin"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+// Credential Manager and its "Sign in with Google" option: the newest stable
+// releases (Mobile Stage M1, step 1.4).
+dependencies {
+  implementation "androidx.credentials:credentials:1.6.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"
+}
