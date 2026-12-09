@@ -2149,33 +2149,37 @@ when `POST /auth/mobile/logout` fails, as the design's offline sign-out does
 (4.5); the stage plans two EAS builds, the development build (3.5) and the
 preview APK (7.7), and the development build starts once the native parts are
 in, so its queue runs while the JavaScript is written; the M1 lines run in
-order, each starting where the one before leaves the app (6.2).
+order, each starting where the one before leaves the app (6.2); the
+Credential Manager libraries are `androidx.credentials:credentials` and
+`credentials-play-services-auth` 1.6.0 (2026-04-08) and `googleid` 1.2.1, the
+newest stable releases on Google's Maven on 2026-12-09, skipping the 1.7.0
+alphas; 1.6.0's notes name no `compileSdk` requirement (1.4).
 
 ### Start
 
 - [x] 0.1 Write these steps.
-- [ ] Commit point: Mobile Stage M1 steps.
+- [x] Commit point: Mobile Stage M1 steps.
 
 ### Machine and Google Cloud
 
-- [ ] 1.1 On each computer used, from outside the repository, upgrade EAS
+- [x] 1.1 On each computer used, from outside the repository, upgrade EAS
       CLI: `npm i -g eas-cli`. Check that `eas --version` prints 28.2.0 or
       later.
-- [ ] 1.2 In `mobile/`, run `eas credentials --platform android` and choose
+- [x] 1.2 In `mobile/`, run `eas credentials --platform android` and choose
       the `development` profile. Check that it names `com.voots.jobs.dev`,
       and note its keystore's SHA-1 fingerprint. Run it again with the
       `preview` profile: it names `com.voots.jobs` and shows the keystore
       EAS made at Stage M0's preview build (8.2). Note that SHA-1 too, then
       exit without changing anything. Fingerprints aren't secret; keep both
       next to the client id in the password manager.
-- [ ] 1.3 In the Google Cloud project from Stage 2, under Google Auth
+- [x] 1.3 In the Google Cloud project from Stage 2, under Google Auth
       Platform → Clients, create two OAuth clients of type Android: package
       `com.voots.jobs.dev` with the development SHA-1, and `com.voots.jobs`
       with the preview SHA-1. The app never uses their ids: it asks for the
       web client id, and Google recognizes the app by its package name and
       signing key. The web client and the consent screen don't change. A
       new client can take from minutes to a few hours to start working.
-- [ ] 1.4 Pick the versions of `androidx.credentials:credentials`,
+- [x] 1.4 Pick the versions of `androidx.credentials:credentials`,
       `androidx.credentials:credentials-play-services-auth` and
       `com.google.android.libraries.identity.googleid:googleid`: the newest
       stable release of each, from Android's Jetpack release notes and
@@ -2189,7 +2193,7 @@ order, each starting where the one before leaves the app (6.2).
 Each step: write the test, watch it fail, then make it pass. The tests send
 requests as the phone does: JSON, with no `Origin` and no cookie.
 
-- [ ] 2.1 `server/test/devices.test.ts`, then `server/src/auth/devices.ts`.
+- [x] 2.1 `server/test/devices.test.ts`, then `server/src/auth/devices.ts`.
       `makeToken()` gives `jat_` followed by 43 base64url characters (32
       random bytes), different on each call; `hashToken(token)` gives the
       token's SHA-256 in hex. The `MobileDevice` model (collection
@@ -2198,7 +2202,7 @@ requests as the phone does: JSON, with no `Origin` and no cookie.
       `tokenHash` with a unique index, `lastAppliedSeq` (default 0),
       `createdAt`, `lastSeenAt`, and `expiresAt` with a TTL index that
       removes a document at that time.
-- [ ] 2.2 `server/test/security.test.ts`, then `writeGuard` in
+- [x] 2.2 `server/test/security.test.ts`, then `writeGuard` in
       `security.ts`. Two kinds of request skip the `Origin` check but must
       still send JSON: one with an `Authorization` header starting
       `Bearer `, and `POST /auth/mobile/google`. Cases: a JSON POST with
@@ -2207,7 +2211,7 @@ requests as the phone does: JSON, with no `Origin` and no cookie.
       no `Origin` passes; a POST with only a cookie, and one with
       `Authorization: Basic x`, still get 403 without `Origin`. The small
       test app gains a route at `/auth/mobile/google`.
-- [ ] 2.3 `server/test/mobileAuth.test.ts`, then `server/src/auth/mobile.ts`,
+- [x] 2.3 `server/test/mobileAuth.test.ts`, then `server/src/auth/mobile.ts`,
       mounted at `/auth/mobile` (route M1 in the design).
       `POST /auth/mobile/google` with
       `{ idToken: "valid:alice@example.com", deviceId, deviceName }` gives

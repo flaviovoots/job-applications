@@ -1,8 +1,8 @@
 import { promisify } from "node:util";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { HttpError } from "../http/errors.js";
 import { isAllowed } from "./allowlist.js";
-import type { VerifyIdToken } from "./googleVerifier.js";
+import type { GoogleIdentity, VerifyIdToken } from "./googleVerifier.js";
 import { sessionCookie } from "./session.js";
 
 export interface AuthRouterDeps {
@@ -10,10 +10,27 @@ export interface AuthRouterDeps {
   getAllowlist: () => Set<string>;
 }
 
-export function authRouter({
-  verifyIdToken,
-  getAllowlist,
-}: AuthRouterDeps): Router {
+// The checks both sign-ins share, the web's and the phone's: a valid Google
+// ID token, a verified email, and an email on the allowlist.
+export async function allowedIdentity(
+  req: Request,
+  idToken: string,
+  { verifyIdToken, getAllowlist }: AuthRouterDeps,
+): Promise<GoogleIdentity> {
+  const identity = await verifyIdToken(idToken);
+  // The logs name the reason, never the email.
+  if (!identity.emailVerified) {
+    req.log.info({ reason: "email_unverified" }, "auth.refused");
+    throw new HttpError(403, "Not allowed");
+  }
+  if (!isAllowed(getAllowlist(), identity.email)) {
+    req.log.info({ reason: "not_allowed" }, "auth.refused");
+    throw new HttpError(403, "Not allowed");
+  }
+  return identity;
+}
+
+export function authRouter(deps: AuthRouterDeps): Router {
   const router = Router();
 
   router.post("/google", async (req, res) => {
@@ -21,16 +38,7 @@ export function authRouter({
     if (typeof credential !== "string" || credential === "") {
       throw new HttpError(400, "Missing credential");
     }
-    const identity = await verifyIdToken(credential);
-    // The logs name the reason, never the email.
-    if (!identity.emailVerified) {
-      req.log.info({ reason: "email_unverified" }, "auth.refused");
-      throw new HttpError(403, "Not allowed");
-    }
-    if (!isAllowed(getAllowlist(), identity.email)) {
-      req.log.info({ reason: "not_allowed" }, "auth.refused");
-      throw new HttpError(403, "Not allowed");
-    }
+    const identity = await allowedIdentity(req, credential, deps);
     // A new session id at sign-in, so an id planted earlier is never signed in.
     await promisify(req.session.regenerate.bind(req.session))();
     req.session.userId = identity.sub;

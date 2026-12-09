@@ -10,6 +10,7 @@ import { trashRouter } from "./applications/trashRoutes.js";
 import { healthCheck } from "./http/health.js";
 import type { Config } from "./config.js";
 import type { VerifyIdToken } from "./auth/googleVerifier.js";
+import { mobileAuthRouter } from "./auth/mobile.js";
 import { requireAuth } from "./auth/requireAuth.js";
 import { authRouter, meRouter } from "./auth/routes.js";
 import { sessionMiddleware } from "./auth/session.js";
@@ -40,6 +41,7 @@ export function createApp({ config, logger, verifyIdToken }: AppDeps): Express {
     }),
     writeGuard(config.appOrigin),
   );
+  app.use("/auth/mobile", mobileAuthRouter({ verifyIdToken, getAllowlist }));
   app.use("/auth", authRouter({ verifyIdToken, getAllowlist }));
   app.use("/api", requireAuth(getAllowlist), meRouter());
   app.use("/api/applications", applicationsRouter());
