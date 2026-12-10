@@ -17,10 +17,12 @@ android {
   }
 }
 
-// Credential Manager and its "Sign in with Google" option: the newest stable
-// releases (Mobile Stage M1, step 1.4).
+// Credential Manager and its "Sign in with Google" option (Mobile Stage M1,
+// step 1.4): the newest stable releases whose Kotlin metadata the build's
+// Kotlin 2.2 compiler can read (up to 2.3). googleid 1.2.1 is built with
+// Kotlin 2.4, so googleid stays at 1.2.0.
 dependencies {
   implementation "androidx.credentials:credentials:1.6.0"
   implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
-  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.0"
 }

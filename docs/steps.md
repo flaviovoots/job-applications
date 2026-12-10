@@ -2151,9 +2151,10 @@ preview APK (7.7), and the development build starts once the native parts are
 in, so its queue runs while the JavaScript is written; the M1 lines run in
 order, each starting where the one before leaves the app (6.2); the
 Credential Manager libraries are `androidx.credentials:credentials` and
-`credentials-play-services-auth` 1.6.0 (2026-04-08) and `googleid` 1.2.1, the
-newest stable releases on Google's Maven on 2026-12-09, skipping the 1.7.0
-alphas; 1.6.0's notes name no `compileSdk` requirement (1.4); the two
+`credentials-play-services-auth` 1.6.0 (2026-04-08) and `googleid` 1.2.1
+(1.2.0 from 3.6), the newest stable releases on Google's Maven on
+2026-12-09, skipping the 1.7.0 alphas; 1.6.0's notes name no `compileSdk`
+requirement (1.4); the two
 sign-ins share `allowedIdentity()` in `server/src/auth/routes.ts`, the device
 id must be a lowercase UUID, and `deviceName` is trimmed (2.3);
 `findDeviceByToken` skips a document whose `expiresAt` has passed, since
@@ -2207,7 +2208,12 @@ stored session is checked (`expo-splash-screen`'s `preventAutoHideAsync()`
 in `_layout.tsx`, then `hide()`), so a signed-in phone never flashes the
 sign-in screen, which sits under the splash screen while loading, as in
 Expo's guide to `Stack.Protected`; "Sign out" is disabled while it waits
-for the server, like the sign-in button (4.8).
+for the server, like the sign-in button (4.8); the development build at 3.5
+(`eea96095-5d4f-4bac-835f-755273f14e9b`) failed in "Run gradlew":
+`googleid` 1.2.1 is built with Kotlin 2.4, and the build's Kotlin 2.2.0
+compiler reads metadata only up to 2.3, so `googleid` goes back to 1.2.0
+(2026-01-21, metadata 2.1.0, as in both 1.6.0 libraries), and 3.7 builds
+again, December's fourth, which makes the preview APK the fifth (3.6, 3.7).
 
 ### Start
 
@@ -2345,6 +2351,15 @@ each build is one of the Free plan's 15 a month.
       third build). The queue can take over an hour; section 4 needs no
       phone, so write it meanwhile. If the build fails, its Gradle log
       names the Kotlin line.
+- [ ] 3.6 3.5's build failed: the build's Kotlin 2.2.0 compiler can't read
+      `googleid` 1.2.1's metadata (2.4.0). In
+      `mobile/modules/google-sign-in/android/build.gradle`, pin `googleid`
+      to 1.2.0, whose metadata is 2.1.0. Run `pnpm check`.
+- [ ] Commit point: googleid 1.2.0.
+- [ ] 3.7 Push `dev` and check that CI passes. In `mobile/`, run
+      `eas build --profile development --platform android` (December's
+      fourth build), and note its id for 8.4 and 8.5. If it fails, its
+      Gradle log names the Kotlin line.
 
 ### Sign-in in the app
 
@@ -2413,11 +2428,11 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       `Stack.Protected`, while the runtime check stays open signed in or
       not.
 - [x] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: sign-in in the app.
+- [x] Commit point: sign-in in the app.
 
 ### On the phone
 
-- [ ] 5.1 When 3.5's build has finished, install it from its page over the
+- [ ] 5.1 When 3.7's build has finished, install it from its page over the
       old "Jobs (dev)" (same package and signing key, so it updates in
       place).
 - [ ] 5.2 With the phone on the Wi-Fi of the router the computer is
@@ -2493,7 +2508,7 @@ rollback" in the design).
       its application to Trash and delete it forever, so the account holds
       nothing.
 - [ ] 7.7 On `main`, in `mobile/`, run
-      `eas build --profile preview --platform android` (December's fourth
+      `eas build --profile preview --platform android` (December's fifth
       build). Install "Jobs" over Stage M0's (same package and signing
       key).
 
@@ -2515,7 +2530,8 @@ rollback" in the design).
       preview APK (M1.1 to M1.4, with its build id) and one for the desktop
       browser (M1.5, with the browser's version, and "—" as the build).
 - [ ] 8.5 Add a decision log entry: the changes listed at the top of this
-      stage, the deploy (7.2 to 7.4), both build ids, 1.4's versions, the
+      stage, the deploy (7.2 to 7.4), the build ids (3.5's failed one,
+      3.7's and 7.7's), 1.4's versions (with 3.6's `googleid`), the
       vendor facts checked (the ID token's audience at 5.2, EAS's
       environment variables) and the run (7.6, 8.2, 8.3). Tick the steps.
 - [ ] Commit point: Mobile Stage M1 results (stays on `dev` until Stage M2's
