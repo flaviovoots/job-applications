@@ -85,12 +85,38 @@ EAS builds the app in the cloud and keeps its signing key.
 3. Run `eas login` with the Expo account (two-factor authentication on, since
    the account holds the signing key). `eas whoami` should print the account.
 
+### Google sign-in
+
+The app signs in through Android's Credential Manager and trades Google's ID
+token for a token of its own at `POST /auth/mobile/google`. It asks for the
+web client's id, the server's `GOOGLE_CLIENT_ID`, so the ID token passes the
+server's usual check. Google recognizes the app by its package name and
+signing key, through two OAuth clients of type Android in the Google Cloud
+project (Google Auth Platform → Clients):
+
+| Build       | Package              | SHA-1                                    |
+| ----------- | -------------------- | ---------------------------------------- |
+| Development | `com.voots.jobs.dev` | `eas credentials`, `development` profile |
+| Preview     | `com.voots.jobs`     | `eas credentials`, `preview` profile     |
+
+To read a SHA-1, run `eas credentials --platform android` in `mobile/`, choose
+the profile, and exit without changing anything. Both fingerprints are kept
+next to the client id in the password manager. If EAS's signing key for a
+profile ever changes, that client needs the new SHA-1, or sign-in fails in
+that build. A new or changed client can take from minutes to a few hours to
+start working.
+
 ### Development build
 
 The development build, "Jobs (dev)" (`com.voots.jobs.dev`), loads the
 JavaScript from the computer over Wi-Fi. It needs a new build only when the
 native side changes: a package with native code, `mobile/app.config.ts`, or
 the Expo SDK. EAS's Free plan gives 15 Android builds a month.
+
+A native library built with a newer Kotlin than the build's compiler (Kotlin
+2.2.0 with Expo SDK 58, which reads metadata up to 2.3) fails in "Run
+gradlew" with "was compiled with an incompatible version of Kotlin". Take the
+newest release the compiler can read, as `googleid` 1.2.0 is.
 
 1. In `mobile/`, run `eas build --profile development --platform android`.
    The Free plan's queue can take over an hour.
@@ -99,12 +125,23 @@ the Expo SDK. EAS's Free plan gives 15 Android builds a month.
 
 ### Running the app
 
-1. Connect the phone and the computer to the same Wi-Fi, and check that
-   Windows lists that Wi-Fi as a private network.
-2. From the root, run `pnpm mobile:start`. With `APP_VARIANT` unset, it runs
+1. Connect the phone to the Wi-Fi of the router the computer is on (by Wi-Fi
+   or Ethernet), and check that Windows lists that network as a private
+   network.
+2. In `mobile/`, copy `.env.example` to `.env.local`, which Git ignores, and
+   set its two variables:
+   - `EXPO_PUBLIC_API_URL`: `http://<LAN address>:3000`, where the LAN
+     address is the IPv4 address, in `ipconfig`, of the adapter that has a
+     default gateway. Never a `vEthernet` adapter: WSL and Hyper-V add those,
+     and the phone can't reach them.
+   - `EXPO_PUBLIC_GOOGLE_CLIENT_ID`: the web client id, `GOOGLE_CLIENT_ID` in
+     the root `.env`.
+3. From the root, run `pnpm dev:server`. The app signs in and reads its data
+   there, so the account must be on `.env`'s allowlist.
+4. From the root, run `pnpm mobile:start`. With `APP_VARIANT` unset, it runs
    the development variant. The first time, Windows asks about Node: allow
    private networks only.
-3. Open "Jobs (dev)" and choose the computer's server, or scan the QR code in
+5. Open "Jobs (dev)" and choose the computer's server, or scan the QR code in
    the terminal.
 
 ### Preview build
@@ -113,6 +150,14 @@ The preview build, "Jobs" (`com.voots.jobs`), carries its own JavaScript, so
 it runs without the computer. It installs next to "Jobs (dev)". Build it from
 `main`: in `mobile/`, run `eas build --profile preview --platform android`,
 then install it from the build's page as above.
+
+EAS doesn't upload `mobile/.env.local`, since Git ignores it. The preview
+build reads its two variables from EAS's `preview` environment instead
+(`"environment": "preview"` in `mobile/eas.json`): `EXPO_PUBLIC_API_URL` is
+`https://jobs.<domain>`, and `EXPO_PUBLIC_GOOGLE_CLIENT_ID` is the web client
+id. Both are plain text, since both end up in the APK.
+`eas env:list --environment preview` shows them. After changing one, build
+again.
 
 ## Scripts
 

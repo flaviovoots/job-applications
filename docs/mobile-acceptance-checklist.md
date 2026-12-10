@@ -12,12 +12,18 @@ a preview APK built from the commit that `/healthz` reports, with the
 ## Steps
 
 In the Android column, "yes" means the step runs on the phone, and "—" means
-it runs on the computer only.
+it runs on the computer only. The lines run in order: each starts where the
+one before leaves the app.
 
 | # | Stage | Step | Expected result | Android |
 | --- | --- | --- | --- | --- |
-| M0.1 | M0 | With the phone and the computer on the same Wi-Fi, run `pnpm mobile:start`. Open "Jobs (dev)" and choose the computer's server. | The "Runtime check" screen shows every check with "Pass". | yes |
-| M0.2 | M0 | Stop `pnpm mobile:start`. Install the preview APK from its build page and open "Jobs". | The "Runtime check" screen shows every check with "Pass". | yes |
+| M0.1 | M0 | With the phone on the Wi-Fi of the router the computer is on, run `pnpm mobile:start`. Open "Jobs (dev)", choose the computer's server, and tap "Runtime check" below "Sign in with Google" (signed in: below "Sign out"). | The "Runtime check" screen shows every check with "Pass". | yes |
+| M0.2 | M0 | Stop `pnpm mobile:start`. Install the preview APK from its build page, open "Jobs", and tap "Runtime check" below "Sign in with Google" (signed in: below "Sign out"). | The "Runtime check" screen shows every check with "Pass". | yes |
+| M1.1 | M1 | Go back to the sign-in screen. Tap "Sign in with Google" and choose the second account. | "Signed in as" and the second account's email. | yes |
+| M1.2 | M1 | Tap "Sign out". Tap "Sign in with Google" and choose the third account, which isn't on the list. | The sign-in screen, with "This Google account is not allowed to use this app." below the button. | yes |
+| M1.3 | M1 | Sign in with the second account, then tap "Sign out". | "Signed in as" and the second account's email, then the sign-in screen. | yes |
+| M1.4 | M1 | Sign in with the second account. In Render, redeploy, and wait until `/healthz` answers `"db":"up"`. Close "Jobs" (swipe it out of the recent apps) and open it again. | Still "Signed in as" and the second account's email, with no account sheet. | yes |
+| M1.5 | M1 | On desktop, sign in to the web app with the second account, add an application with company and role only, with a company that says "Test", then sign out. | The header shows the email, the list shows the application, then the sign-in page shows. | — |
 
 ## Run log
 

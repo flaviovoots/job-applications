@@ -2351,12 +2351,12 @@ each build is one of the Free plan's 15 a month.
       third build). The queue can take over an hour; section 4 needs no
       phone, so write it meanwhile. If the build fails, its Gradle log
       names the Kotlin line.
-- [ ] 3.6 3.5's build failed: the build's Kotlin 2.2.0 compiler can't read
+- [x] 3.6 3.5's build failed: the build's Kotlin 2.2.0 compiler can't read
       `googleid` 1.2.1's metadata (2.4.0). In
       `mobile/modules/google-sign-in/android/build.gradle`, pin `googleid`
       to 1.2.0, whose metadata is 2.1.0. Run `pnpm check`.
-- [ ] Commit point: googleid 1.2.0.
-- [ ] 3.7 Push `dev` and check that CI passes. In `mobile/`, run
+- [x] Commit point: googleid 1.2.0.
+- [x] 3.7 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       fourth build), and note its id for 8.4 and 8.5. If it fails, its
       Gradle log names the Kotlin line.
@@ -2452,12 +2452,12 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
 
 ### Docs, checklist and EAS environment
 
-- [ ] 6.1 Type the README's mobile additions: `mobile/.env.local` and its two
+- [x] 6.1 Type the README's mobile additions: `mobile/.env.local` and its two
       variables (the LAN address, and that sign-in needs `pnpm dev:server`
       running), the two Android OAuth clients (package name and SHA-1 from
       `eas credentials`, needed again if EAS's signing key ever changes),
       and the preview build's EAS environment variables (6.3).
-- [ ] 6.2 In `docs/mobile-acceptance-checklist.md`, change M0.1 and M0.2 to
+- [x] 6.2 In `docs/mobile-acceptance-checklist.md`, change M0.1 and M0.2 to
       open the runtime check from the sign-in screen's "Runtime check"
       link, and add M1.1 to M1.5 from the design's Stage M1 lines, each
       starting where the line before leaves the app, so they run in order.
@@ -2470,7 +2470,7 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       app with the second account, adds an application and signs out (the
       header shows the email, the list the application, then the sign-in
       page).
-- [ ] 6.3 In `mobile/eas.json`, give the preview profile
+- [x] 6.3 In `mobile/eas.json`, give the preview profile
       `"environment": "preview"`. Then, in `mobile/`, create its two
       variables in EAS, with plain-text visibility since both end up in the
       APK:
@@ -2479,7 +2479,7 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       id. Check them with `eas env:list --environment preview`. EAS doesn't
       upload `mobile/.env.local`, which Git ignores, so the LAN address
       can't reach the preview build.
-- [ ] 6.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 6.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: README, mobile checklist and EAS environment.
 - [ ] 6.5 Push `dev` and check that CI passes.
 
