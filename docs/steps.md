@@ -2183,7 +2183,31 @@ thread, as Google's sample does; `signOut` also rejects with `FAILED` (3.3);
 `getConfig()` reads the variables on each call instead of once at import, so
 modules that import it load in tests without them (4.2); an answer that isn't
 JSON (Render's loading page, a proxy's error page) throws a `NetworkError`,
-as the web app's `apiFetch` treats it as unreachable (4.3).
+as the web app's `apiFetch` treats it as unreachable (4.3); `storage.ts`
+keeps the token and email as one session, `{ token, email }`, the shape of
+the sign-in's answer, and gives none unless both are stored, so a save or
+an erase that failed halfway reads as signed out; its test pins the
+SecureStore keys `token`, `email` and `deviceId`, since renaming one would
+sign phones out and give them a new device id (4.4); `checkSession()`
+keeps the stored email on any error but a 401, and an unreadable
+SecureStore means signed out, so the app never stays on its loading
+screen; `signIn()` writes the reason for `failed` with `console.warn`, for
+Metro's log and logcat; `signOut()` without a stored session skips the
+request and still erases, and a failing module `signOut()` only warns,
+since the app is signed out by then; the session tests mock `./storage`,
+which its own tests cover against SecureStore (4.5); `useAuth()` gives
+`{ state, signIn, signOut }`, `signIn` hands back its result for the
+sign-in screen's message, and a failing `checkSession()` or `signOut()`
+leaves the state signed out with a warning instead of stuck (4.6); the
+runtime check moves at the start of 4.7 instead of in 4.8, since with
+typed routes `tsc` rejects a `Link` to a route missing from
+`.expo/types/router.d.ts`, which `expo start` writes, while CI, without
+that file, accepts any path (4.7); the splash screen stays up until the
+stored session is checked (`expo-splash-screen`'s `preventAutoHideAsync()`
+in `_layout.tsx`, then `hide()`), so a signed-in phone never flashes the
+sign-in screen, which sits under the splash screen while loading, as in
+Expo's guide to `Stack.Protected`; "Sign out" is disabled while it waits
+for the server, like the sign-in button (4.8).
 
 ### Start
 
@@ -2347,12 +2371,12 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       204). A non-2xx answer throws an `ApiError` with the status and the
       server's `error` message; a network failure, the timeout or an answer
       that isn't JSON throws a `NetworkError`.
-- [ ] Commit point: app config and API client.
-- [ ] 4.4 `mobile/src/auth/storage.test.ts`, then `storage.ts`: get, save
+- [x] Commit point: app config and API client.
+- [x] 4.4 `mobile/src/auth/storage.test.ts`, then `storage.ts`: get, save
       and erase the token and the email in SecureStore. `getDeviceId()`
       makes a UUID with `expo-crypto`'s `randomUUID()` on its first call,
       stores it, and returns the same one after.
-- [ ] 4.5 `mobile/src/auth/session.test.ts`, then `session.ts`. `signIn()`
+- [x] 4.5 `mobile/src/auth/session.test.ts`, then `session.ts`. `signIn()`
       gets an ID token from the module with the web client id, sends
       `POST /auth/mobile/google` with `{ idToken, deviceId, deviceName }`
       (`Platform.constants.Model`), stores the token and email, and gives
@@ -2365,25 +2389,30 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       `POST /auth/mobile/logout` with the token, then erases the token and
       email and calls the module's `signOut()`, even when the request
       fails. The device id stays.
-- [ ] 4.6 `mobile/src/auth/AuthProvider.test.tsx`, then `AuthProvider.tsx`: a
+- [x] 4.6 `mobile/src/auth/AuthProvider.test.tsx`, then `AuthProvider.tsx`: a
       context holding `loading`, `signedOut`, or `signedIn` with the email,
       which runs `checkSession()` once at start and gives the screens
       `signIn` and `signOut`.
-- [ ] 4.7 `mobile/src/__tests__/sign-in.test.tsx`, then `src/app/sign-in.tsx`:
-      a "Sign in with Google" button, disabled while signing in; `refused`
-      shows "This Google account is not allowed to use this app." and
-      `failed` "Sign-in failed. Try again." (the web app's messages);
-      `cancelled` shows nothing. Below the button, a "Runtime check" link.
-- [ ] 4.8 `mobile/src/__tests__/layout.test.tsx` (Expo Router's
+- [x] 4.7 First the runtime check moves: `git mv` `src/app/index.tsx` to
+      `src/app/runtime-check.tsx` and `src/__tests__/index.test.tsx` to
+      `runtime-check.test.tsx`, then rename the test's import and
+      `_layout.tsx`'s screen. Then `mobile/src/__tests__/sign-in.test.tsx`,
+      then `src/app/sign-in.tsx`: a "Sign in with Google" button, disabled
+      while signing in; `refused` shows "This Google account is not
+      allowed to use this app." and `failed` "Sign-in failed. Try again."
+      (the web app's messages); `cancelled` shows nothing. Below the
+      button, a "Runtime check" link. Last, run `pnpm mobile:start` until
+      Metro is ready and stop it, so Expo Router writes the new routes
+      into `.expo/types`.
+- [x] 4.8 `mobile/src/__tests__/layout.test.tsx` (Expo Router's
       `renderRouter`), then `src/app/_layout.tsx` and `index.tsx`. Signed
       out, the app shows the sign-in screen. Signed in, `index.tsx` shows
       "Signed in as <email>", a "Sign out" button and a "Runtime check"
       link, and Sign out leads back to the sign-in screen. `_layout.tsx`
       wraps the stack in `AuthProvider` and guards the two screens with
-      `Stack.Protected`. The runtime check moves to
-      `src/app/runtime-check.tsx`, open signed in or not, and
-      `index.test.tsx` becomes `runtime-check.test.tsx`.
-- [ ] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+      `Stack.Protected`, while the runtime check stays open signed in or
+      not.
+- [x] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: sign-in in the app.
 
 ### On the phone

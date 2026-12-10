@@ -1,58 +1,76 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { runRuntimeChecks } from "../runtimeCheck";
+import { Link } from "expo-router";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-// Runs the runtime checks on the phone's engine and shows each result, with
-// the value the engine gave or, for a failure, what went wrong.
+import { useAuth } from "../auth/AuthProvider";
+
+// The signed-in screen until Stage M2's list replaces it. The layout opens
+// it only when signed in.
 export default function Index() {
-  const results = runRuntimeChecks();
+  const { state, signOut } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const email = state.kind === "signedIn" ? state.email : "";
+
+  // Waits for the server, up to Render's cold start.
+  async function handleSignOut() {
+    setBusy(true);
+    try {
+      await signOut();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <ScrollView contentContainerStyle={styles.list}>
-      {results.map((result) => (
-        <View key={result.name} style={styles.row}>
-          <View style={styles.heading}>
-            <Text style={styles.name}>{result.name}</Text>
-            <Text style={result.pass ? styles.pass : styles.fail}>
-              {result.pass ? "Pass" : "Fail"}
-            </Text>
-          </View>
-          <Text style={styles.detail}>{result.detail}</Text>
-        </View>
-      ))}
-    </ScrollView>
+    <View style={styles.screen}>
+      <Text style={styles.email}>{`Signed in as ${email}`}</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => void handleSignOut()}
+        style={({ pressed }) => [
+          styles.button,
+          (busy || pressed) && styles.buttonDimmed,
+        ]}
+      >
+        <Text style={styles.buttonText}>Sign out</Text>
+      </Pressable>
+      <Link href="/runtime-check" style={styles.link}>
+        Runtime check
+      </Link>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
+  screen: {
+    flex: 1,
     padding: 16,
+    gap: 16,
   },
-  row: {
+  email: {
+    fontSize: 16,
+  },
+  button: {
+    alignSelf: "flex-start",
     paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#d1d5db",
+    paddingHorizontal: 20,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#1d4ed8",
   },
-  heading: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  buttonDimmed: {
+    opacity: 0.6,
   },
-  name: {
+  buttonText: {
     fontSize: 16,
     fontWeight: "600",
+    color: "#1d4ed8",
   },
-  pass: {
+  link: {
+    alignSelf: "flex-start",
+    paddingVertical: 8,
     fontSize: 16,
-    fontWeight: "600",
-    color: "#15803d",
-  },
-  fail: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#b91c1c",
-  },
-  detail: {
-    marginTop: 4,
-    fontFamily: "monospace",
-    color: "#4b5563",
+    color: "#1d4ed8",
   },
 });

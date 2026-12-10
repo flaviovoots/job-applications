@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react-native";
-import Index from "../app/index";
+import RuntimeCheck from "../app/runtime-check";
 import { runRuntimeChecks } from "../runtimeCheck";
 
 jest.mock("../runtimeCheck");
@@ -11,7 +11,7 @@ describe("runtime check screen", () => {
       { name: "toSorted", pass: true, detail: "1,2,3 (original 3,1,2)" },
     ]);
 
-    await render(<Index />);
+    await render(<RuntimeCheck />);
 
     expect(screen.getByText("normalize + \\p{M}")).toBeOnTheScreen();
     expect(screen.getByText("toSorted")).toBeOnTheScreen();
@@ -25,7 +25,7 @@ describe("runtime check screen", () => {
       { name: "toSorted", pass: false, detail: "toSorted is not a function" },
     ]);
 
-    await render(<Index />);
+    await render(<RuntimeCheck />);
 
     expect(screen.getAllByText("Pass")).toHaveLength(1);
     expect(screen.getByText("Fail")).toBeOnTheScreen();
