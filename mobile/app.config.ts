@@ -76,6 +76,8 @@ export default function appConfig(): ExpoConfig {
       ],
       // Keeps SecureStore's entries out of Android's backup (see the test).
       ["expo-secure-store", { configureAndroidBackup: true }],
+      // Expo Observe's app metrics (consent granted, its default).
+      "expo-observe",
       ...(variant.plainHttp ? [allowPlainHttp] : []),
     ],
     experiments: {

@@ -4,6 +4,7 @@ import {
   renderRouter,
   screen,
 } from "expo-router/testing-library";
+import { Observe } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
 
 import RootLayout from "../app/_layout";
@@ -23,6 +24,19 @@ jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
   hide: jest.fn(),
 }));
+// Replaced whole: jest-expo 58.0.16's mock of Observe's native part lacks a
+// function that `Observe.configure` calls. The hook always gives the same
+// function, so a test can see when a screen marks itself interactive.
+const mockMarkInteractive = jest.fn();
+jest.mock("expo-observe", () => ({
+  Observe: { configure: jest.fn() },
+  ObserveRoot: ({ children }: { children: React.ReactNode }) => children,
+  useObserve: () => ({ markInteractive: mockMarkInteractive }),
+}));
+
+// The layout's file calls it when it loads, before any test clears the
+// mocks.
+const configureCalls = jest.mocked(Observe.configure).mock.calls.slice();
 
 const SIGNED_IN: Session = { kind: "signedIn", email: "a@example.com" };
 const SIGNED_OUT: Session = { kind: "signedOut" };
@@ -66,6 +80,31 @@ it("keeps the splash screen up until the session is checked", async () => {
 
   expect(SplashScreen.hide).toHaveBeenCalled();
 });
+
+// Observe needs it on before any screen mounts, so the layout's file turns
+// it on when it loads.
+it("turns on Observe's Expo Router integration", () => {
+  expect(configureCalls).toEqual([[{ integrations: { "expo-router": true } }]]);
+});
+
+// Time to interactive ends when the first screen can be used. Under the
+// splash screen, the sign-in screen is already open, so it waits too.
+it.each([
+  ["signed in", SIGNED_IN],
+  ["signed out", SIGNED_OUT],
+])(
+  "marks the first screen interactive once the session is checked (%s)",
+  async (_name, checked) => {
+    const [session, answer] = pending<Session>();
+    await renderApp(session);
+
+    expect(mockMarkInteractive).not.toHaveBeenCalled();
+
+    await answer(checked);
+
+    expect(mockMarkInteractive).toHaveBeenCalled();
+  },
+);
 
 describe("signed out", () => {
   it("shows the sign-in screen", async () => {

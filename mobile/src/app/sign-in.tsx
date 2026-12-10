@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "../auth/AuthProvider";
+import { useMarkInteractive } from "../useMarkInteractive";
 
 // The web app's messages.
 const MESSAGES = {
@@ -11,9 +12,12 @@ const MESSAGES = {
 };
 
 export default function SignIn() {
-  const { signIn } = useAuth();
+  const { state, signIn } = useAuth();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // The layout opens this screen under the splash screen while the session
+  // is checked.
+  useMarkInteractive(state.kind !== "loading");
 
   async function handlePress() {
     setBusy(true);

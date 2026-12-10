@@ -1,18 +1,26 @@
+import { Observe, ObserveRoot } from "expo-observe";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
 
+// Per-route timings in Expo Observe. The integration must be on before any
+// screen mounts, and can't change after.
+Observe.configure({ integrations: { "expo-router": true } });
+
 // The splash screen stays up until the stored session is checked, so a
 // signed-in phone never flashes the sign-in screen.
 void SplashScreen.preventAutoHideAsync();
 
+// ObserveRoot measures the time to the first render.
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <RootStack />
-    </AuthProvider>
+    <ObserveRoot>
+      <AuthProvider>
+        <RootStack />
+      </AuthProvider>
+    </ObserveRoot>
   );
 }
 

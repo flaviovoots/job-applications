@@ -2214,6 +2214,26 @@ for the server, like the sign-in button (4.8); the development build at 3.5
 compiler reads metadata only up to 2.3, so `googleid` goes back to 1.2.0
 (2026-01-21, metadata 2.1.0, as in both 1.6.0 libraries), and 3.7 builds
 again, December's fourth, which makes the preview APK the fifth (3.6, 3.7).
+Expo Observe comes in after 6.5, so the preview APK at 7.7 carries it (6.6
+to 6.9): `expo-observe` 58.1.1, with its plugin and the default consent
+(granted); the Expo Router integration is on, from `Observe.configure` at
+the top of `_layout.tsx`, since it must be on before any screen mounts;
+`ObserveRoot` is rendered around the app as a component rather than through
+`ObserveRoot.wrap()`, whose return type `renderRouter` refuses; with the
+integration on, `useObserve()`'s `markInteractive` needs a screen's route
+and does nothing in a layout, so the sign-in and signed-in screens each call
+`useMarkInteractive()` once the session is checked (the sign-in screen sits
+under the splash screen until then), and the runtime check, opened only from
+a link, doesn't; network traces stay off, since they would send the API's
+address to Expo and each request would count toward the Free plan's 100,000
+events a month; debug builds send nothing (Observe's default), so only the
+preview APK reports; `jest-expo` 58.0.16, the newest, mocks Observe's native
+part without `setNetworkTracesConfig`, which `Observe.configure` calls in
+`expo-app-metrics` 58.1.1, so the layout test replaces `expo-observe` whole,
+while the sign-in test runs its JavaScript on `jest-expo`'s mock; the
+development build from 3.7 lacks Observe's native module, so "Jobs (dev)"
+with `pnpm mobile:start` waits for Stage M2's development build, which
+`expo-sqlite` needs anyway, and the stage still plans two EAS builds.
 
 ### Start
 
@@ -2432,10 +2452,10 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
 
 ### On the phone
 
-- [ ] 5.1 When 3.7's build has finished, install it from its page over the
+- [x] 5.1 When 3.7's build has finished, install it from its page over the
       old "Jobs (dev)" (same package and signing key, so it updates in
       place).
-- [ ] 5.2 With the phone on the Wi-Fi of the router the computer is
+- [x] 5.2 With the phone on the Wi-Fi of the router the computer is
       plugged into, run
       `pnpm dev:server` and `pnpm mobile:start` (Stage M0's firewall rule
       allows Node itself, on any port). Open "Jobs (dev)" and sign in with
@@ -2445,7 +2465,7 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       has `auth.signin`, and in Atlas, `jobs_dev`'s `mobiledevices` holds
       one document, with a `tokenHash` and the phone's model as
       `deviceName`.
-- [ ] 5.3 Close the app (swipe it out of the recent apps) and open it: still
+- [x] 5.3 Close the app (swipe it out of the recent apps) and open it: still
       signed in. Open the runtime check: every check says "Pass". Sign out:
       the sign-in screen, and the document is gone from `jobs_dev`'s
       `mobiledevices`.
@@ -2480,8 +2500,31 @@ tests mock the sign-in module, SecureStore, `expo-crypto` and `fetch`.
       upload `mobile/.env.local`, which Git ignores, so the LAN address
       can't reach the preview build.
 - [x] 6.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: README, mobile checklist and EAS environment.
-- [ ] 6.5 Push `dev` and check that CI passes.
+- [x] Commit point: README, mobile checklist and EAS environment.
+- [x] 6.5 Push `dev` and check that CI passes.
+
+### Expo Observe
+
+Added before the deploy, so the preview APK at 7.7 ships with it. Until
+Stage M2's development build, "Jobs (dev)" can't run the new JavaScript (see
+the top of this stage).
+
+- [x] 6.6 In `mobile/`, run `pnpm expo install expo-observe` (58.1.1), then
+      add its plugin, `"expo-observe"`, to `mobile/app.config.ts`, which the
+      install asks for but can't write into a config written in TypeScript.
+      `pnpm expo install --check` says the dependencies are up to date.
+- [x] 6.7 Tests first, in `mobile/src/__tests__/layout.test.tsx`: the
+      layout's file turns on Observe's Expo Router integration, and the first
+      screen marks itself interactive only once the session is checked,
+      signed in and signed out. The three new tests fail.
+- [x] 6.8 Add `mobile/src/useMarkInteractive.ts`. In `_layout.tsx`, call
+      `Observe.configure({ integrations: { "expo-router": true } })` at the
+      top and render `ObserveRoot` around the app. In `sign-in.tsx` and
+      `index.tsx`, call `useMarkInteractive(state.kind !== "loading")`.
+- [x] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`
+      (90 tests).
+- [ ] Commit point: Expo Observe.
+- [ ] 6.10 Push `dev` and check that CI passes.
 
 ### Deploy
 
@@ -2520,7 +2563,10 @@ rollback" in the design).
       list).
 - [ ] 8.2 With `pnpm mobile:start` stopped, run M1.1 to M1.4 in order in
       "Jobs". M1.4's redeploy is one "Deploy latest commit" in Render; wait
-      for `/healthz` before reopening the app.
+      for `/healthz` before reopening the app. Then, in the Expo dashboard,
+      the project's Observe tab shows version 1.0.0 with time to first
+      render and time to interactive, and its Navigation page shows
+      `/sign-in` and `/` (the app sends when it goes to the background).
 - [ ] 8.3 In Render's environment variables, remove the second account from
       `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
       `"db":"up"`, open "Jobs", which M1.4 left signed in: the sign-in
@@ -2533,6 +2579,6 @@ rollback" in the design).
       stage, the deploy (7.2 to 7.4), the build ids (3.5's failed one,
       3.7's and 7.7's), 1.4's versions (with 3.6's `googleid`), the
       vendor facts checked (the ID token's audience at 5.2, EAS's
-      environment variables) and the run (7.6, 8.2, 8.3). Tick the steps.
+      environment variables, Expo Observe's at 6.6 to 6.8) and the run (7.6, 8.2, 8.3). Tick the steps.
 - [ ] Commit point: Mobile Stage M1 results (stays on `dev` until Stage M2's
       merge).

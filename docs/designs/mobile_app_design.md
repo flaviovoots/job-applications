@@ -210,6 +210,12 @@ Vendor facts checked during the build:
 | Styling | NativeWind (Tailwind classes on React Native), or `StyleSheet` | **React Native's `StyleSheet`**, with the badge colors and spacing in one theme file | No build-time dependency to keep in step with Expo. |
 | The web client's list logic | Copy it into `mobile/`, or share it | **Move** `client/src/lib/listView.ts`, `distinctValues.ts`, `appliedDateRule.ts` and `confirmText.ts`, with their tests, **to `shared/`**, and import them from both clients | One copy of each rule, as `shared/bullets.ts` already is. The files are pure TypeScript and covered by tests. |
 
+### Decided during Stage M1 (2026-12-10)
+
+| Topic | Options | Decision | Reason |
+| --- | --- | --- | --- |
+| App metrics | None, or Expo Observe | **Expo Observe** (`expo-observe`): time to first render and time to interactive at start, and per-route timings through its Expo Router integration. No network traces. Only release builds (the preview APK) send. | Measures the open-time target under "Performance and limits" on the author's phone, with no server of our own. The Free plan covers 100,000 events a month. |
+
 ### Choices made in this draft
 
 *   **One sync request.** `POST /api/sync` pushes queued operations and pulls
@@ -758,6 +764,11 @@ the phone can show.
     `updatedAt`. Phone times are clamped.
 *   **No new secrets in the repository:** the API address and client id come
     from environment variables; `mobile/.env.local` is ignored by Git.
+*   **App metrics:** Expo Observe sends Expo the preview APK's launch and
+    screen timings, route names, app and device details, and unhandled
+    JavaScript errors with their messages. Network traces stay off, so no
+    request address or body leaves for Expo. Expo deletes the data after
+    about 90 days. Debug builds send nothing.
 
 ### Performance and limits
 
@@ -859,6 +870,7 @@ passes.
 | `mobile/modules/google-sign-in/` | Create | Typed | Credential Manager call returning the ID token. |
 | `mobile/src/api.ts`, `src/auth/*` | Create | Typed | Token storage, sign-in, `GET /api/me`, sign-out. |
 | `mobile/app/sign-in.tsx`, `_layout.tsx` | Create | Typed | Sign-in screen and signed-in gate. |
+| `mobile/src/useMarkInteractive.ts`, `app/_layout.tsx`, `sign-in.tsx`, `index.tsx` | Create, Modify | Typed | Expo Observe: `ObserveRoot`, the Expo Router integration, and each first screen marked interactive once the session is checked. |
 
 **Manual:** two Android OAuth clients with EAS's SHA-1; a new development build
 and preview APK.

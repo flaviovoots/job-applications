@@ -159,6 +159,10 @@ id. Both are plain text, since both end up in the APK.
 `eas env:list --environment preview` shows them. After changing one, build
 again.
 
+The preview build sends its launch and per-screen timings to Expo Observe:
+the project's Observe tab on expo.dev shows them. Development builds send
+nothing.
+
 ## Scripts
 
 | Script                  | What it does                                     |

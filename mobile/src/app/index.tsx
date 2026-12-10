@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "../auth/AuthProvider";
+import { useMarkInteractive } from "../useMarkInteractive";
 
 // The signed-in screen until Stage M2's list replaces it. The layout opens
 // it only when signed in.
@@ -10,6 +11,7 @@ export default function Index() {
   const { state, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   const email = state.kind === "signedIn" ? state.email : "";
+  useMarkInteractive(state.kind !== "loading");
 
   // Waits for the server, up to Render's cold start.
   async function handleSignOut() {
