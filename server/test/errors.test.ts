@@ -62,7 +62,9 @@ describe("errorHandler", () => {
       role: { type: String, maxlength: [3, "At most 3 characters"] },
     });
     const Model = mongoose.model("ValidationErrorTest", schema);
-    const err = new Model({ role: "abcd" }).validateSync();
+    const err = await new Model({ role: "abcd" })
+      .validate()
+      .catch((e: unknown) => e);
 
     const res = await request(appThrowing(err)).get("/");
 

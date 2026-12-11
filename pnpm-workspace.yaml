@@ -5,3 +5,12 @@ allowBuilds:
   "@parcel/watcher": false
   esbuild: false
   mongodb-memory-server: false
+
+# jest 30.5.2 and jest-expo still pull glob and minimatch versions with
+# advisories (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4 and others).
+# test-exclude 6 calls glob 7's callback API, so it moves to 7 as well.
+# Drop these once jest's own ranges reach glob 14.0.6 and minimatch 11.0.8.
+overrides:
+  "test-exclude@<7": "^7.0.2"
+  "glob@>=7 <14.0.6": "^14.0.9"
+  "minimatch@>=7.4.0 <11.0.8": "^11.0.12"
