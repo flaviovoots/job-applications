@@ -2234,6 +2234,20 @@ while the sign-in test runs its JavaScript on `jest-expo`'s mock; the
 development build from 3.7 lacks Observe's native module, so "Jobs (dev)"
 with `pnpm mobile:start` waits for Stage M2's development build, which
 `expo-sqlite` needs anyway, and the stage still plans two EAS builds.
+`0b74bde` moved the server to `mongodb` 7.9.1 and `mongoose` 9.13.4 (and
+`mongodb-memory-server` 12, with `overrides` for jest's `glob` and
+`minimatch`), so the filtered install holds one `mongodb` where it held two
+(7.8.0 and 7.5.0) and counts 323 packages instead of 324 (7.3). Its first
+deploy failed before the install: `corepack enable` couldn't replace
+`/usr/bin/pnpm`, now on a read-only filesystem in Render's image, and the
+design's fallback, `npm install -g pnpm@12.18.0`, likely writes under the
+same `/usr`. Render's build command became
+`corepack pnpm install --frozen-lockfile --filter job-applications && corepack pnpm build`,
+which runs `packageManager`'s pnpm without making links (7.2). Observe's
+per-route timings need a paid plan: the dashboard shows no Navigation page
+on the Free plan, and `eas observe:routes` answers "Subscription to EAS is
+required for this feature", so 8.2 checks only the Observe tab's version and
+startup timings (8.2).
 
 ### Start
 
@@ -2523,8 +2537,8 @@ the top of this stage).
       `index.tsx`, call `useMarkInteractive(state.kind !== "loading")`.
 - [x] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`
       (90 tests).
-- [ ] Commit point: Expo Observe.
-- [ ] 6.10 Push `dev` and check that CI passes.
+- [x] Commit point: Expo Observe.
+- [x] 6.10 Push `dev` and check that CI passes.
 
 ### Deploy
 
@@ -2532,50 +2546,53 @@ The server part ships first: it is deployed, and the web line M1.5 passes,
 before the preview APK that uses it is installed ("Data safety, rollout and
 rollback" in the design).
 
-- [ ] 7.1 On `https://jobs.<domain>`, with the author's account, take an
+- [x] 7.1 On `https://jobs.<domain>`, with the author's account, take an
       export, since this stage changes what the server writes.
-- [ ] 7.2 Merge `dev` into `main` and push (this also brings Stage M0's
+- [x] 7.2 Merge `dev` into `main` and push (this also brings Stage M0's
       results). Check that CI passes on `main` and that `/healthz` shows
       `main`'s SHA with `"db":"up"`. No new environment variables.
-- [ ] 7.3 Choose Manual Deploy → "Clear build cache & deploy", since a cached
-      install prints no package count. The install's `Packages: +N` is
-      still 324 (the server gained no package). If it isn't, check the
-      package names as in Stage M0's 7.5 before going on.
-- [ ] 7.4 In Atlas's Indexes tab for `jobs_prod`, check that
+- [x] 7.3 Choose Manual Deploy → "Clear build cache & deploy", since a cached
+      install prints no package count. The log shows the build command
+      with `corepack pnpm` and the install ending `using pnpm v12.18.0`.
+      The install's `Packages: +N` is 323, one `mongodb` fewer than Stage
+      M0's 324 (see the top of this stage). If it isn't, check the package
+      names as in Stage M0's 7.5 before going on.
+- [x] 7.4 In Atlas's Indexes tab for `jobs_prod`, check that
       `mobiledevices`, made by Mongoose at startup, has `tokenHash_1`
       (unique) and the TTL index `expiresAt_1`, next to `_id_`.
-- [ ] 7.5 In Render's environment variables, add the second account to
+- [x] 7.5 In Render's environment variables, add the second account to
       `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
       answers `"db":"up"` with the same commit.
-- [ ] 7.6 On desktop, run M1.5. Then, still with the second account, move
+- [x] 7.6 On desktop, run M1.5. Then, still with the second account, move
       its application to Trash and delete it forever, so the account holds
       nothing.
-- [ ] 7.7 On `main`, in `mobile/`, run
+- [x] 7.7 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android` (December's fifth
       build). Install "Jobs" over Stage M0's (same package and signing
       key).
 
 ### Checklist run
 
-- [ ] 8.1 On the phone, in Settings → Passwords & accounts, check that the
+- [x] 8.1 On the phone, in Settings → Passwords & accounts, check that the
       second and third accounts are there, and add any that isn't, so
       Google's sheet offers them (M1.2 uses the third, which isn't on the
       list).
-- [ ] 8.2 With `pnpm mobile:start` stopped, run M1.1 to M1.4 in order in
+- [x] 8.2 With `pnpm mobile:start` stopped, run M1.1 to M1.4 in order in
       "Jobs". M1.4's redeploy is one "Deploy latest commit" in Render; wait
       for `/healthz` before reopening the app. Then, in the Expo dashboard,
       the project's Observe tab shows version 1.0.0 with time to first
-      render and time to interactive, and its Navigation page shows
-      `/sign-in` and `/` (the app sends when it goes to the background).
-- [ ] 8.3 In Render's environment variables, remove the second account from
+      render and time to interactive (the app sends when it goes to the
+      background). Its per-route Navigation page needs a paid plan (see the
+      top of this stage).
+- [x] 8.3 In Render's environment variables, remove the second account from
       `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
       `"db":"up"`, open "Jobs", which M1.4 left signed in: the sign-in
       screen (CUJ M8). In Atlas, `jobs_prod`'s `mobiledevices` holds no
       document with the second account's email.
-- [ ] 8.4 Add the run to the mobile checklist's run log: a row for the
+- [x] 8.4 Add the run to the mobile checklist's run log: a row for the
       preview APK (M1.1 to M1.4, with its build id) and one for the desktop
       browser (M1.5, with the browser's version, and "—" as the build).
-- [ ] 8.5 Add a decision log entry: the changes listed at the top of this
+- [x] 8.5 Add a decision log entry: the changes listed at the top of this
       stage, the deploy (7.2 to 7.4), the build ids (3.5's failed one,
       3.7's and 7.7's), 1.4's versions (with 3.6's `googleid`), the
       vendor facts checked (the ID token's audience at 5.2, EAS's

@@ -5,6 +5,202 @@ Decisions made after the
 on, the [mobile design](designs/mobile_app_design.md), newest first. Where an
 entry differs from its design, the entry wins.
 
+## 2026-12-11: Mobile Stage M1 results and changes to the mobile design
+
+Results of Mobile Stage M1's deploy, builds and checklist run, the vendor
+facts checked during the stage, and changes to the design made during it.
+
+### Deploy and builds
+
+- An export was taken on production before the deploy, as the design asks
+  before each stage that changes server writes.
+- `main` was fast-forwarded to `0b74bde`, which brought Stage M0's results
+  and this stage's commits. CI passed on `dev` and `main`. No environment
+  variable was added.
+- The first deploy of `0b74bde` failed before the install: `corepack enable`
+  stopped with `EROFS: read-only file system, unlink '/usr/bin/pnpm'`. The
+  build command hadn't changed since `e8448da`'s deploy on 2026-12-08, so
+  Render's image had. The design's fallback, `npm install -g pnpm@12.18.0`,
+  wasn't tried: Corepack ran from `/usr/lib/node_modules`, so npm's global
+  folder is likely under the same read-only `/usr`. Render's build command
+  is now
+  `corepack pnpm install --frozen-lockfile --filter job-applications && corepack pnpm build`,
+  which runs `packageManager`'s pnpm (12.18.0) from Corepack's cache without
+  making links. The next deploy went live, and `/healthz` showed `0b74bde`
+  with `"db":"up"`.
+- "Clear build cache & deploy" installed 323 packages with pnpm 12.18.0 on
+  Node 24.24.0. Render takes the newest 24.x for `.node-version`'s `24`, so
+  Node moved from Stage 1's 24.22.3 by itself. The count is one below Stage
+  M0's 324: `0b74bde` moved the server to `mongodb` 7.9.1 and
+  `mongoose` 9.13.4, and `mongodb-memory-server` 12, which shares that
+  `mongodb`, replaced 11.3, which brought its own 7.5.0. A fresh clone gave
+  324 for `e8448da` and 323 for `0b74bde`, with no package whose name starts
+  with `react-native`, `@react-native` or `expo`.
+- `jobs_prod`'s `mobiledevices`, made by Mongoose at startup, has `_id_`,
+  `tokenHash_1` (unique) and the TTL index `expiresAt_1`.
+- Three EAS builds on `@flaviovoots/jobs`: the development build
+  `eea96095-5d4f-4bac-835f-755273f14e9b` from `388a73c` failed (see "Kotlin
+  metadata" below); the development build
+  `27044aba-6f90-4688-92fc-cdc1ddf1790b` from `f770e6e` passed; and the
+  preview APK `3482d702-a992-4c9c-b56c-fe48e76fafc9` from `0b74bde` took
+  about 46 minutes from queued to finished. December has used five of the
+  Free plan's 15 builds.
+
+### Versions
+
+- Credential Manager: `androidx.credentials:credentials` and
+  `credentials-play-services-auth` 1.6.0 (2026-04-08), the newest stable
+  releases on Google's Maven on 2026-12-09, skipping the 1.7.0 alphas; their
+  notes name no `compileSdk` requirement. `googleid` is 1.2.0 (2026-01-21),
+  not the newest, 1.2.1 (see "Kotlin metadata").
+- Phone: `expo-secure-store` 58.0.4, `expo-crypto` 58.0.9 and
+  `expo-observe` 58.1.1. Expo's patch release of 2026-12-08 moved `expo` to
+  58.1.2, `react-native` to 0.88.2, `expo-router` to 58.0.35,
+  `expo-status-bar` to 58.0.6 and `react-native-screens` to 4.31.0.
+- Server: `mongodb` 7.9.1, `mongoose` 9.13.4 and `mongodb-memory-server`
+  12.0.0. `pnpm-workspace.yaml` overrides `test-exclude`, `glob` and
+  `minimatch`, which jest and `jest-expo` pull in at versions with
+  advisories, until jest's own ranges reach the fixed ones.
+
+### Vendor facts
+
+- **ID token audience:** an ID token from Credential Manager's "Sign in with
+  Google" flow, requested with the web client id as the server client id,
+  carries the web client id as its audience, so the unchanged verifier
+  accepts it: at step 5.2 (development build, `jobs_dev`) and in M1.1
+  (preview APK, production). This was the design's last open vendor fact.
+- **Android OAuth clients:** Google recognizes the app by its package name
+  and signing key's SHA-1. The app never sends these clients' ids, only the
+  web client id. There is one client per package: `com.voots.jobs.dev` with
+  the development keystore's SHA-1, and `com.voots.jobs` with the preview
+  keystore's.
+- **Kotlin metadata:** the EAS build's Kotlin 2.2.0 compiler reads library
+  metadata only up to 2.3. `googleid` 1.2.1 is built with Kotlin 2.4, so the
+  first development build failed in "Run gradlew". 1.2.0's metadata is
+  2.1.0, as in both 1.6.0 libraries.
+- **EAS environment variables:** a profile's `"environment"` loads that EAS
+  environment's variables into the build. Expo's Babel preset writes
+  `EXPO_PUBLIC_*` values into the JavaScript at bundle time, so they're
+  stored with plain-text visibility. `mobile/.env.local` is ignored by Git
+  and isn't uploaded. M1.1 signing in on production from the preview APK
+  shows both variables reached it.
+- **pnpm's release age:** pnpm 12 refuses releases less than a day old, so
+  `expo-secure-store` 58.0.4 and Expo's patch release needed
+  `minimumReleaseAgeExclude` entries in `pnpm-workspace.yaml` for a day.
+  They were removed once the versions were a day old.
+- **`create-expo-module`** 58.0.5 loops forever on Windows under Node 24,
+  whose recursive `mkdir` returns a `\\?\` path. Creating the module's
+  folders first avoids it.
+- **SecureStore and backup:** the `expo-secure-store` plugin's
+  `configureAndroidBackup` (on by default) keeps SecureStore out of
+  Android's backup, whose restored entries can't be decrypted. With backup
+  rules of the app's own, the option would be `false`, and those rules would
+  have to exclude the `sharedpref` domain's `SecureStore` themselves.
+- **Expo Observe:** the Expo Router integration must be on before any screen
+  mounts, so `Observe.configure` runs at the top of `_layout.tsx`. With the
+  integration on, `useObserve()`'s `markInteractive` needs a screen's route
+  and does nothing in a layout. `ObserveRoot.wrap()`'s return type is
+  refused by Expo Router's `renderRouter`, so `ObserveRoot` is rendered as a
+  component. Debug builds send nothing; release builds send when the app
+  goes to the background. `jest-expo` 58.0.16 mocks Observe's native part
+  without `setNetworkTracesConfig`, which `Observe.configure` calls in
+  `expo-app-metrics` 58.1.1. On the Free plan, the dashboard has no
+  per-route Navigation page, and `eas observe:routes` answers
+  "Subscription to EAS is required for this feature".
+
+### Acceptance checklist
+
+- M1.5 passed on production on desktop (Brave 1.101.63, Chromium
+  159.0.8154.59) before the preview APK was installed. The second account's
+  test application was then deleted forever.
+- M1.1 to M1.4 passed in order in the preview APK on a Pixel 9 Pro XL
+  (Android 17), with `pnpm mobile:start` stopped. Observe showed version
+  1.0.0 with time to first render and time to interactive.
+- With the second account off `ALLOWED_EMAILS` again, "Jobs", left signed in
+  by M1.4, opened on the sign-in screen (CUJ M8), and `jobs_prod`'s
+  `mobiledevices` held no document with that account's email.
+- M0.1 and M0.2 now open the runtime check from the "Runtime check" link.
+  M1.1 to M1.5 each start where the line before leaves the app, so they run
+  in order.
+
+### Changes to the Stage M1 table
+
+- `requireAuth.ts` doesn't try the bearer token and then the cookie: a
+  request with any `Authorization` header is signed in by its token only.
+  The write guard skips its `Origin` check only for `Bearer `, so a request
+  that skips the check is never signed in by its cookie.
+- The server also changed `server/src/auth/routes.ts` (the two sign-ins
+  share `allowedIdentity()`), `server/src/app.ts` (mounts `/auth/mobile`),
+  `server/src/types/express.d.ts` (`req.user.deviceId`) and
+  `server/test/security.test.ts` (the write guard's cases). The new
+  `server/test/devices.test.ts` covers the token helpers and the model.
+- The routes are in `mobile/src/app/` (Stage M0). `index.tsx` is the
+  signed-in screen ("Signed in as", the email and "Sign out") until Stage
+  M2's list replaces it. The runtime check moved to `runtime-check.tsx`,
+  linked from the sign-in and signed-in screens, with its test renamed to
+  match.
+- `mobile/src/auth/` holds `storage.ts`, `session.ts` and
+  `AuthProvider.tsx`. `mobile/src/config.ts` and `mobile/.env.example` are
+  new. `mobile/app.config.ts` gains the `expo-secure-store` and
+  `expo-observe` plugins, and `mobile/eas.json`'s preview profile names its
+  EAS environment.
+- The module was generated with `--platform android --features AsyncFunction
+  --barrel` and the Kotlin package `com.voots.jobs.googlesignin`, so the
+  trim deleted only the template's `CHANGELOG.md`, `LICENSE` and a web stub.
+  Its TypeScript is one `index.ts`, without `src/`.
+
+### Other changes to the mobile design
+
+- **Devices:** a device document's `_id` is the phone's device id, a
+  lowercase UUID from `expo-crypto`'s `randomUUID()`. A sign-in by another
+  account with the same device id replaces the document (the new `userId`
+  and `email`, `lastAppliedSeq` back to 0), and the first account's token
+  stops working. `mobiledevices` gains `deviceName`, trimmed and 1 to 100
+  characters, from `Platform.constants.Model`, so no `expo-device`.
+  `findDeviceByToken` skips a document whose `expiresAt` has passed, since
+  MongoDB's TTL monitor runs only about once a minute.
+- **Sign-out route:** `POST /auth/mobile/logout` checks the token through
+  `requireAuth`, so a cookie without a token gets 401.
+- **JSON bodies:** the write guard answers 415 to a POST without a JSON
+  body, so the phone's `apiFetch` sends `{}` when there is nothing to send.
+  An answer that isn't JSON (Render's loading page, a proxy's error page)
+  counts as unreachable, as in the web app.
+- **Config:** `app.config.ts` doesn't read `EXPO_PUBLIC_*`. `src/config.ts`
+  reads them on each call, not once at import, so modules that import it
+  load in tests without them.
+- **Module:** it also exports `signOut()`, which clears Credential Manager's
+  state, as Google's guide asks at sign-out. `signIn` sends no nonce, which
+  Google marks optional and the verifier doesn't check, and calls
+  `getCredential` on the UI thread, as Google's sample does. It rejects with
+  `CANCELLED` when the sheet is closed and `FAILED` otherwise; `signOut`
+  rejects with `FAILED`. The Kotlin has no automated test, like
+  `googleVerifier.ts`; everything above it is tested with the module mocked.
+- **Session:** the token and email are stored as one session,
+  `{ token, email }`, and read as none unless both are there, so a save or
+  an erase that failed halfway reads as signed out. The SecureStore keys
+  `token`, `email` and `deviceId` are pinned by a test, since renaming one
+  would sign phones out and give them a new device id. At start, only a 401
+  from `GET /api/me` signs out: a network error or a 5xx keeps the stored
+  email, and an unreadable SecureStore means signed out. Sign-out erases the
+  token even when `POST /auth/mobile/logout` fails, skips the request when
+  no session is stored, and only warns if the module's `signOut()` fails. A
+  failed sign-in's reason goes to `console.warn`, for Metro's log and
+  logcat.
+- **Signed-in state:** an `AuthProvider` context, since TanStack Query comes
+  with Stage M2's local queries. The splash screen stays up until the
+  stored session is checked, so a signed-in phone never shows the sign-in
+  screen first. "Sign out" is disabled while it waits for the server, like
+  the sign-in button.
+- **App metrics:** the design's Stage M1 decision expects per-route timings
+  from Observe. They need a paid plan (see "Vendor facts"), so the stage
+  checks only the version and startup timings. Network traces stay off,
+  since they would send the API's address to Expo and count each request
+  toward the Free plan's 100,000 events a month.
+- **Builds:** the stage planned two EAS builds and needed a third (the
+  Kotlin metadata failure). The development build from `f770e6e` lacks
+  Observe's native module, so "Jobs (dev)" with `pnpm mobile:start` waits
+  for Stage M2's development build, which `expo-sqlite` needs anyway.
+
 ## 2026-12-08: Mobile Stage M0 results and changes to the mobile design
 
 Results of Mobile Stage M0's deploy, builds and checklist run, the vendor
