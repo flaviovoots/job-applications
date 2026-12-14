@@ -117,6 +117,7 @@ export const DETAIL_KEYS = [
   "coverLetter",
   "statusHistory",
   "notes",
+  "conflicts",
   "deletedAt",
   "updatedAt",
 ].sort();

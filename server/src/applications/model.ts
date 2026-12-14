@@ -72,6 +72,38 @@ function toNotes(notes: StoredNote[]) {
 
 export type NoteJson = ReturnType<typeof toNotes>[number];
 
+// A field changed both on a phone and elsewhere: kept won, other is the value
+// it replaced. Written only by the sync, after its own checks, so field has no
+// enum. noteId comes with field "note".
+const conflictSchema = new mongoose.Schema({
+  field: { type: String, required: true },
+  noteId: { type: mongoose.Schema.Types.ObjectId },
+  kept: { type: String, default: null },
+  other: { type: String, default: null },
+  at: { type: Date, required: true },
+});
+
+interface StoredConflict {
+  _id: mongoose.Types.ObjectId;
+  field: string;
+  noteId?: mongoose.Types.ObjectId;
+  kept: string | null;
+  other: string | null;
+  at: Date;
+}
+
+// The API's Conflict list: id in place of _id, and noteId as a string.
+function toConflicts(conflicts: StoredConflict[]) {
+  return conflicts.map(({ _id, field, noteId, kept, other, at }) => ({
+    id: String(_id),
+    field,
+    ...(noteId ? { noteId: String(noteId) } : {}),
+    kept,
+    other,
+    at,
+  }));
+}
+
 const applicationSchema = new mongoose.Schema(
   {
     userId: { type: String, required: true },
@@ -103,6 +135,8 @@ const applicationSchema = new mongoose.Schema(
     coverLetter: optionalText(LIMITS.coverLetter),
     statusHistory: { type: [statusHistorySchema], required: true },
     notes: [noteSchema],
+    // Documents stored before conflicts existed get [] when read.
+    conflicts: { type: [conflictSchema], default: [] },
     deletedAt: { type: Date, default: null },
   },
   {
@@ -118,6 +152,10 @@ const applicationSchema = new mongoose.Schema(
         // A list row's and a trashed detail's projections leave notes out.
         if (Array.isArray(ret.notes)) {
           ret.notes = toNotes(ret.notes as StoredNote[]);
+        }
+        // A list row's projection leaves conflicts out too.
+        if (Array.isArray(ret.conflicts)) {
+          ret.conflicts = toConflicts(ret.conflicts as StoredConflict[]);
         }
         return ret;
       },

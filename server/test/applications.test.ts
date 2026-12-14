@@ -195,6 +195,83 @@ describe("GET /api/applications/:id", () => {
   });
 });
 
+// No route writes conflicts before Stage M3's sync, so these tests write the
+// collection directly, as the driver stores documents.
+describe("conflicts", () => {
+  const AT = "2026-11-20T15:00:00.000Z";
+
+  function collectionUpdate(id: string, update: object) {
+    return Application.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      update,
+    );
+  }
+
+  it("gives [] for a document stored without the field", async () => {
+    const agent = await signedInAgent();
+    const created = await agent.post("/api/applications").send(buildInput());
+    expect(created.body.conflicts).toEqual([]);
+    await collectionUpdate(created.body.id, { $unset: { conflicts: "" } });
+
+    const detail = await agent.get(`/api/applications/${created.body.id}`);
+    const exported = await agent.get("/api/export");
+
+    expect(detail.body.conflicts).toEqual([]);
+    expect(exported.body.applications[0].conflicts).toEqual([]);
+  });
+
+  it("gives each conflict with id in place of _id", async () => {
+    const agent = await signedInAgent();
+    const created = await agent.post("/api/applications").send(buildInput());
+    const fieldConflict = new mongoose.Types.ObjectId();
+    const noteConflict = new mongoose.Types.ObjectId();
+    const noteId = new mongoose.Types.ObjectId();
+    await collectionUpdate(created.body.id, {
+      $push: {
+        conflicts: {
+          $each: [
+            {
+              _id: fieldConflict,
+              field: "location",
+              kept: "Remote",
+              other: "Lisbon",
+              at: new Date(AT),
+            },
+            {
+              _id: noteConflict,
+              field: "note",
+              noteId,
+              kept: "Called back",
+              other: "Called",
+              at: new Date(AT),
+            },
+          ],
+        },
+      },
+    });
+
+    const res = await agent.get(`/api/applications/${created.body.id}`);
+
+    expect(res.body.conflicts).toEqual([
+      {
+        id: String(fieldConflict),
+        field: "location",
+        kept: "Remote",
+        other: "Lisbon",
+        at: AT,
+      },
+      {
+        id: String(noteConflict),
+        field: "note",
+        noteId: String(noteId),
+        kept: "Called back",
+        other: "Called",
+        at: AT,
+      },
+    ]);
+  });
+});
+
 describe("PATCH /api/applications/:id without a status", () => {
   async function createOne() {
     const agent = await signedInAgent();

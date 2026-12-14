@@ -15,6 +15,18 @@ export interface Note {
   editedAt?: string;
 }
 
+// A field changed both on a phone and elsewhere, as the server merged it:
+// kept is the value that won, other the one it replaced. noteId comes with
+// field "note".
+export interface Conflict {
+  id: string;
+  field: Exclude<keyof ApplicationInput, "status"> | "note";
+  noteId?: string;
+  kept: string | null;
+  other: string | null;
+  at: string;
+}
+
 // The eleven fields the client may write. appliedDate is YYYY-MM-DD.
 export interface ApplicationInput {
   company: string;
@@ -43,13 +55,15 @@ export interface ApplicationSummary {
   createdAt: string;
 }
 
-// notes leaves out deleted notes and comes newest first.
+// notes leaves out deleted notes and comes newest first. The web app ignores
+// conflicts; the Android app shows them.
 export interface ApplicationDetail extends ApplicationSummary {
   jobUrl: string | null;
   jobDescription: string | null;
   coverLetter: string | null;
   statusHistory: StatusHistoryEntry[];
   notes: Note[];
+  conflicts: Conflict[];
   deletedAt: string | null;
   updatedAt: string;
 }

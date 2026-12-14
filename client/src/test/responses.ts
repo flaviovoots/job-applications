@@ -19,8 +19,8 @@ export function jsonResponse(status: number, body: unknown): Response {
 }
 
 // An application as GET /api/applications/:id sends it: a list row's fields,
-// a one-entry history, no notes, and every optional field null unless
-// overrides say otherwise.
+// a one-entry history, no notes or conflicts, and every optional field null
+// unless overrides say otherwise.
 export function buildDetail(
   overrides: Partial<ApplicationDetail> = {},
 ): ApplicationDetail {
@@ -31,6 +31,7 @@ export function buildDetail(
     coverLetter: null,
     statusHistory: [{ status: "saved", changedAt: "2026-11-01T12:00:00.000Z" }],
     notes: [],
+    conflicts: [],
     deletedAt: null,
     updatedAt: "2026-11-01T12:00:00.000Z",
     ...overrides,
