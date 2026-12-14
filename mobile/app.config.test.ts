@@ -73,6 +73,15 @@ describe("app config", () => {
     },
   );
 
+  // `expo install expo-sqlite` asks for it but can't write a config written
+  // in TypeScript. Without options it changes nothing in the build.
+  it.each(["preview", "development"])(
+    "has the expo-sqlite plugin in the %s variant",
+    (variant) => {
+      expect(configFor(variant).plugins).toContain("expo-sqlite");
+    },
+  );
+
   it("throws on an unknown variant (a typo in eas.json)", () => {
     expect(() => configFor("prod")).toThrow('Unknown APP_VARIANT "prod"');
   });

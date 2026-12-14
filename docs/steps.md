@@ -2640,7 +2640,14 @@ every SQL statement runs in the tests on `node:sqlite` through the same
 interface, and on the phone at 7.2 (4.3); `expo-network`, for the
 network-back trigger, comes in this stage's development build with
 `expo-sqlite`, and TanStack Query comes in with the local queries (3.1);
-those queries read SQLite, never the network, so they run offline
+`expo install --check` then asked for Expo's patch release of 2026-12-12
+(`expo` 58.1.3, `expo-dev-client` 58.0.23, `expo-observe` 58.1.2,
+`expo-router` 58.1.0), taken before the development build, which carries
+their native code (3.1); the `expo-sqlite` plugin goes in without options,
+which change nothing in the build (3.1); `expo-sqlite` ships an agent skill
+(`skills/expo-sqlite/SKILL.md`), which pnpm 12 holds for approval, and
+`pnpm-workspace.yaml` denies it (`permissions`), since the repository keeps
+no agent files (3.1); those queries read SQLite, never the network, so they run offline
 (`networkMode: "always"`) and stay fresh until a sync, or from Stage M3 a
 local change, invalidates them (`staleTime: Infinity`) (4.8); at start, a
 stored session opens signed in at once, without `GET /api/me`: on a sleeping
@@ -2760,7 +2767,7 @@ first, and its queue runs while sections 4 to 6 are written. Until it's
 installed, "Jobs (dev)" can't run the current JavaScript (see the top of
 Stage M1), so the phone waits for 7.1.
 
-- [ ] 3.1 In `mobile/`, run
+- [x] 3.1 In `mobile/`, run
       `pnpm expo install expo-sqlite expo-network @tanstack/react-query`.
       TanStack Query isn't an Expo package, so `expo install` takes its
       newest release: check that it's 5.x, like the web's. If the install
@@ -2768,9 +2775,9 @@ Stage M1), so the phone waits for 7.1.
       `app.config.test.ts`, as in Stage M1's 3.1. Then run
       `pnpm expo install --check` and `pnpm dlx expo-doctor`, and note the
       three versions for 10.4.
-- [ ] 3.2 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
+- [x] 3.2 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
       `pnpm mobile:test`.
-- [ ] Commit point: native modules for the local database.
+- [x] Commit point: native modules for the local database.
 - [ ] 3.3 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       sixth build), and note its id for 10.4. If it fails, its Gradle log

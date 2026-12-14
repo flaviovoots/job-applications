@@ -78,6 +78,8 @@ export default function appConfig(): ExpoConfig {
       ["expo-secure-store", { configureAndroidBackup: true }],
       // Expo Observe's app metrics (consent granted, its default).
       "expo-observe",
+      // The local database. Its options (FTS, SQLCipher) stay off.
+      "expo-sqlite",
       ...(variant.plainHttp ? [allowPlainHttp] : []),
     ],
     experiments: {
