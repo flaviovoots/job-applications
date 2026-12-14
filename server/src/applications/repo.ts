@@ -1,7 +1,7 @@
 // The only module that calls the Application model. Every function takes
 // userId first and filters with active() or trashed(), so a route sees only
-// the applications its router acts on; exportAll, which holds both, filters
-// on userId alone.
+// the applications its router acts on; exportAll, changedSince and allIds,
+// which hold both, filter on userId alone.
 import mongoose from "mongoose";
 import type { Status } from "../../../shared/fields.js";
 import type { NormalizedInput } from "./input.js";
@@ -39,6 +39,21 @@ export function getActive(userId: string, id: string) {
 // out deleted notes.
 export function exportAll(userId: string) {
   return Application.find({ userId }).sort({ createdAt: -1 });
+}
+
+// A phone's pull: every application, active and trashed, with its notes, or
+// only those updated at from or later.
+export function changedSince(userId: string, from: Date | null) {
+  return Application.find(
+    from === null ? { userId } : { userId, updatedAt: { $gte: from } },
+  );
+}
+
+// Every application id of the user, active and trashed: a phone drops any copy
+// whose id is missing.
+export async function allIds(userId: string): Promise<string[]> {
+  const ids: unknown[] = await Application.distinct("_id", { userId });
+  return ids.map(String);
 }
 
 // Without its notes: Trash shows only enough to choose between Restore and

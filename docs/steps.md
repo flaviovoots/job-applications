@@ -2674,11 +2674,11 @@ design doesn't list Stage M2, since new documents are now stored with
 ### Start
 
 - [x] 0.1 Write these steps.
-- [ ] Commit point: Mobile Stage M2 steps.
+- [x] Commit point: Mobile Stage M2 steps.
 
 ### List logic and dates in shared/
 
-- [ ] 1.1 Before the move, run `pnpm test` and note Vitest's "Tests" line.
+- [x] 1.1 Before the move, run `pnpm test` and note Vitest's "Tests" line.
       Then `git mv` `listView.ts`, `distinctValues.ts`, `appliedDateRule.ts`,
       `confirmText.ts` and `dates.ts` from `client/src/lib/` to `shared/`,
       with their tests (`confirmText.ts` has none). The moved files import
@@ -2689,21 +2689,21 @@ design doesn't list Stage M2, since new documents are now stored with
       Tailwind classes are the web's own. Run `pnpm check`: Vitest's total is
       the same, with the moved tests now in the `server` project (Node, in
       the same time zone).
-- [ ] 1.2 `mobile/src/runtimeCheck.test.ts`, then `runtimeCheck.ts`: two more
+- [x] 1.2 `mobile/src/runtimeCheck.test.ts`, then `runtimeCheck.ts`: two more
       checks, importing `shared/dates.js` as the screens will.
       `displayDay("2026-11-10")` gives `Nov 10, 2026` (`dateStyle` in UTC),
       and `formatTime("2026-11-10T15:00:00.000Z")` gives a text holding
       `Nov`, `2026` and a time such as `10:00 AM` (`dateStyle` with
       `timeStyle`, in the phone's zone). Both pass under Node; the phone runs
       them at 7.2.
-- [ ] 1.3 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: list logic and dates in shared/.
+- [x] 1.3 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] Commit point: list logic and dates in shared/.
 
 ### Server
 
 From 2.2 on, each step: write the test, watch it fail, then make it pass.
 
-- [ ] 2.1 Type the shapes. In `shared/api.ts`, `Conflict` beside `Note`:
+- [x] 2.1 Type the shapes. In `shared/api.ts`, `Conflict` beside `Note`:
       `{ id, field, noteId?, kept, other, at }`, where `field` is one of the
       eleven writable fields except `status`, or `"note"` with `noteId`, and
       `kept` and `other` are strings or null; `ApplicationDetail` gains
@@ -2714,7 +2714,7 @@ From 2.2 on, each step: write the test, watch it fail, then make it pass.
       (`client/src/test/responses.ts`, `DetailPage.test.tsx`,
       `TrashDetailPage.test.tsx`) gains `conflicts: []`. Run
       `pnpm typecheck`.
-- [ ] 2.2 `server/test/applications.test.ts`, then `model.ts`. `DETAIL_KEYS`
+- [x] 2.2 `server/test/applications.test.ts`, then `model.ts`. `DETAIL_KEYS`
       in `helpers.ts` gains `conflicts`, so the detail, trashed detail and
       export tests now expect it. An application written straight into the
       collection without `conflicts`, as every document stored before this
@@ -2725,8 +2725,8 @@ From 2.2 on, each step: write the test, watch it fail, then make it pass.
       the field. In the model, a `conflicts` subschema (`field`, `noteId`,
       `kept`, `other`, `at`) with the default `[]`, and the `toJSON`
       transform gives each conflict `id` in place of `_id`.
-- [ ] Commit point: conflicts on applications.
-- [ ] 2.3 `server/test/sync.test.ts`, then `server/src/sync/routes.ts`,
+- [x] Commit point: conflicts on applications.
+- [x] 2.3 `server/test/sync.test.ts`, then `server/src/sync/routes.ts`,
       mounted at `/api/sync` after `requireAuth` (route M3 in the design,
       without operations). Alice and Bob sign in at `/auth/mobile/google`
       with different device ids. With Alice's token, `POST /api/sync` with
@@ -2740,7 +2740,7 @@ From 2.2 on, each step: write the test, watch it fail, then make it pass.
       array, 400 "Invalid sync request". The route reads through two new
       functions in `repo.ts`, the only module that calls the model:
       `changedSince(userId, since)` and `allIds(userId)`.
-- [ ] 2.4 `sync.test.ts`, then the route. With `since`, the answer holds only
+- [x] 2.4 `sync.test.ts`, then the route. With `since`, the answer holds only
       the applications updated two minutes before it or later: with
       `updatedAt` written straight into the collection, one updated 1 minute
       before `since` comes back, one updated 3 minutes before doesn't, and
@@ -2750,7 +2750,7 @@ From 2.2 on, each step: write the test, watch it fail, then make it pass.
       added, edited and deleted, Move to Trash, and Restore. Delete forever
       takes its id out of `ids`. Bob's applications never show in Alice's
       `applications` or `ids`, with `since` or without.
-- [ ] 2.5 Run `pnpm check`.
+- [x] 2.5 Run `pnpm check`.
 - [ ] Commit point: pull sync endpoint.
 
 ### Native parts

@@ -17,6 +17,7 @@ import { sessionMiddleware } from "./auth/session.js";
 import { apiNotFound, errorHandler } from "./http/errors.js";
 import { httpLoggerOptions } from "./http/logger.js";
 import { securityHeaders, writeGuard } from "./http/security.js";
+import { syncRouter } from "./sync/routes.js";
 
 export interface AppDeps {
   config: Config;
@@ -48,6 +49,7 @@ export function createApp({ config, logger, verifyIdToken }: AppDeps): Express {
   app.use("/api/applications/:id/notes", notesRouter());
   app.use("/api/trash", trashRouter());
   app.use("/api/export", exportRouter());
+  app.use("/api/sync", syncRouter());
   app.use(["/api", "/auth"], apiNotFound);
   app.use(
     "/assets",
