@@ -2597,5 +2597,456 @@ rollback" in the design).
       3.7's and 7.7's), 1.4's versions (with 3.6's `googleid`), the
       vendor facts checked (the ID token's audience at 5.2, EAS's
       environment variables, Expo Observe's at 6.6 to 6.8) and the run (7.6, 8.2, 8.3). Tick the steps.
-- [ ] Commit point: Mobile Stage M1 results (stays on `dev` until Stage M2's
+- [x] Commit point: Mobile Stage M1 results (stays on `dev` until Stage M2's
+      merge).
+
+## Mobile Stage M2: local database, pull sync, read-only screens
+
+Goal: the Android app keeps the signed-in user's applications in a SQLite
+database on the phone, filled and refreshed by `POST /api/sync` (pull only;
+operations come in Stage M3), and shows a read-only list (company, role and
+badge) and detail page (fields, timeline and notes) from it, online or not,
+under a sync bar; the web client's list logic and dates move to `shared/`,
+and both clients import them from there; the server part runs on
+`https://jobs.<domain>` with CI passing, and the web lines the move touches
+pass on desktop; then, on production with the second account, M2.1 to M2.4
+pass in the preview APK on the author's phone. Target: 2027-01-03.
+
+Decided during the stage (recorded in the decision log at 10.4):
+`client/src/lib/dates.ts` and its test move to `shared/` with the design's
+four files, since the detail screen shows days and times as the web's detail
+page does (`displayDay`, `formatTime`), and the runtime check gains a check
+of their `dateStyle` and `timeStyle` formats, which Stage M0 didn't run on
+Hermes (1.1, 1.2); `sortApplications` sorts a copy with
+`[...list].sort(compare)`, since Hermes has no `toSorted` (Stage M0) (1.1);
+`Conflict` sits in `shared/api.ts` beside `Note`, since `ApplicationDetail`
+holds it, and `shared/sync.ts` imports it from there (2.1); until Stage M3,
+`SyncRequest.ops` is typed `never[]` and the server answers 400 to a request
+carrying any operation (2.1, 2.3); `/api/sync` answers 403 to a request signed
+in by a cookie (2.3); in `sync.test.ts` the two users' phones sign in with
+different device ids, since a device id signed in by another account replaces
+the first one's document (2.3); the local schema's version 1 holds only
+`server_copies` and `meta`, and Stage M3 adds `outbox` and `sync_problems` as
+version 2, so the in-place upgrade runs on a real phone before the Done check
+(4.2); `meta` holds `since`, `lastSyncAt` and `email`, without the design's
+`deviceId`, which Stage M1 keeps in SecureStore (4.4); the adapter's
+`transaction(fn)` hands `fn` the database to use inside it, as
+`expo-sqlite`'s exclusive transactions need (4.1); the `expo-sqlite` adapter
+has no Jest test, since it calls native code, like the Kotlin module, while
+every SQL statement runs in the tests on `node:sqlite` through the same
+interface, and on the phone at 7.2 (4.3); `expo-network`, for the
+network-back trigger, comes in this stage's development build with
+`expo-sqlite`, and TanStack Query comes in with the local queries (3.1);
+those queries read SQLite, never the network, so they run offline
+(`networkMode: "always"`) and stay fresh until a sync, or from Stage M3 a
+local change, invalidates them (`staleTime: Infinity`) (4.8); at start, a
+stored session opens signed in at once, without `GET /api/me`: on a sleeping
+server that check held the splash screen for up to 90 seconds, hiding the
+local list and "Waking server…", so a 401 from the sync signs out instead,
+keeping the local data as in CUJ M7, and the app no longer calls
+`GET /api/me` (5.1); sign-out erases the local data, and signing in with
+another account erases it before the first sync without asking, since
+nothing is queued before Stage M3, which brings CUJ M7's question (4.6, 5.1);
+a sync whose answer comes after sign-out or an account change writes nothing
+(5.2); with no queue yet, the sync bar's other texts are "Syncing…",
+"Offline · synced 5 min ago", "Sync failed · synced 5 min ago", and "… · not
+synced yet" before the first sync (5.5); Stage M1's signed-in block ("Signed
+in as", "Sign out", "Runtime check") becomes the list's footer until Stage
+M5's menu takes Sign out, so the M0 and M1 lines read as before (6.2); until
+the first sync ends, the list says "Loading applications…", not "No
+applications yet." (6.2); pull to refresh works on the detail screen too, and
+an id with no active copy there (moved to Trash or deleted elsewhere) shows
+"Application not found." until Stage M5 brings Trash to the phone (6.3); the
+development build loads its JavaScript from the computer over Wi-Fi, so its
+offline check stops `pnpm dev:server` instead of turning on airplane mode,
+and only M2.2 checks the network-back trigger (7.3); M2.1 starts signed in,
+since signing in wakes the server: the list shows at once from the phone,
+then "Waking server…", then "All changes synced" (8.1); the deploy runs the
+web lines the move touches (S3.1, S4a.3, S5.3, S6.1 to S6.4) on desktop with
+the second account, as the design's rollout rule asks, and their applications
+serve the phone's run (9.4); an export comes before the deploy, although the
+design doesn't list Stage M2, since new documents are now stored with
+`conflicts: []` (9.1).
+
+### Start
+
+- [x] 0.1 Write these steps.
+- [ ] Commit point: Mobile Stage M2 steps.
+
+### List logic and dates in shared/
+
+- [ ] 1.1 Before the move, run `pnpm test` and note Vitest's "Tests" line.
+      Then `git mv` `listView.ts`, `distinctValues.ts`, `appliedDateRule.ts`,
+      `confirmText.ts` and `dates.ts` from `client/src/lib/` to `shared/`,
+      with their tests (`confirmText.ts` has none). The moved files import
+      from `./api.js`, `./fields.js` and `./listView.js`; the client imports
+      them from `../../../shared/<file>.js` (`../../shared/` in `App.tsx`).
+      No logic changes, except that `sortApplications` sorts a copy with
+      `[...list].sort(…)` instead of `toSorted`. `badges.ts` stays: its
+      Tailwind classes are the web's own. Run `pnpm check`: Vitest's total is
+      the same, with the moved tests now in the `server` project (Node, in
+      the same time zone).
+- [ ] 1.2 `mobile/src/runtimeCheck.test.ts`, then `runtimeCheck.ts`: two more
+      checks, importing `shared/dates.js` as the screens will.
+      `displayDay("2026-11-10")` gives `Nov 10, 2026` (`dateStyle` in UTC),
+      and `formatTime("2026-11-10T15:00:00.000Z")` gives a text holding
+      `Nov`, `2026` and a time such as `10:00 AM` (`dateStyle` with
+      `timeStyle`, in the phone's zone). Both pass under Node; the phone runs
+      them at 7.2.
+- [ ] 1.3 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: list logic and dates in shared/.
+
+### Server
+
+From 2.2 on, each step: write the test, watch it fail, then make it pass.
+
+- [ ] 2.1 Type the shapes. In `shared/api.ts`, `Conflict` beside `Note`:
+      `{ id, field, noteId?, kept, other, at }`, where `field` is one of the
+      eleven writable fields except `status`, or `"note"` with `noteId`, and
+      `kept` and `other` are strings or null; `ApplicationDetail` gains
+      `conflicts: Conflict[]`. Type `shared/sync.ts` from the design's "Sync
+      endpoint": `SyncRequest` (with `ops: never[]` until Stage M3),
+      `SyncResponse`, `OpResult`, and `SyncApplication`, which is
+      `ApplicationDetail`. The client's test data typed as a detail
+      (`client/src/test/responses.ts`, `DetailPage.test.tsx`,
+      `TrashDetailPage.test.tsx`) gains `conflicts: []`. Run
+      `pnpm typecheck`.
+- [ ] 2.2 `server/test/applications.test.ts`, then `model.ts`. `DETAIL_KEYS`
+      in `helpers.ts` gains `conflicts`, so the detail, trashed detail and
+      export tests now expect it. An application written straight into the
+      collection without `conflicts`, as every document stored before this
+      stage is, gives `conflicts: []` in its detail and in the export. A
+      conflict written straight into the collection
+      (`{ _id, field: "location", kept: "Remote", other: "Lisbon", at }`)
+      comes back as `{ id, field, kept, other, at }`. List rows don't gain
+      the field. In the model, a `conflicts` subschema (`field`, `noteId`,
+      `kept`, `other`, `at`) with the default `[]`, and the `toJSON`
+      transform gives each conflict `id` in place of `_id`.
+- [ ] Commit point: conflicts on applications.
+- [ ] 2.3 `server/test/sync.test.ts`, then `server/src/sync/routes.ts`,
+      mounted at `/api/sync` after `requireAuth` (route M3 in the design,
+      without operations). Alice and Bob sign in at `/auth/mobile/google`
+      with different device ids. With Alice's token, `POST /api/sync` with
+      `{ since: null, ops: [] }` gives 200 with `serverNow` (an ISO time
+      between the request's start and end), `results: []`, every one of
+      Alice's applications, active and trashed, each with the detail's keys
+      and its notes (a trashed one's too, deleted notes left out), and `ids`
+      holding each id. Without a token it gives 401; signed in by a cookie
+      (with `Origin`), 403 "Only the mobile app can sync"; with a `since`
+      that is neither null nor a date string, or an `ops` that isn't an empty
+      array, 400 "Invalid sync request". The route reads through two new
+      functions in `repo.ts`, the only module that calls the model:
+      `changedSince(userId, since)` and `allIds(userId)`.
+- [ ] 2.4 `sync.test.ts`, then the route. With `since`, the answer holds only
+      the applications updated two minutes before it or later: with
+      `updatedAt` written straight into the collection, one updated 1 minute
+      before `since` comes back, one updated 3 minutes before doesn't, and
+      `ids` holds both. An application whose `updatedAt` is set 10 minutes
+      back doesn't come back with a `since` of now, and does after each web
+      write through the cookie routes: an edit, a status change, a note
+      added, edited and deleted, Move to Trash, and Restore. Delete forever
+      takes its id out of `ids`. Bob's applications never show in Alice's
+      `applications` or `ids`, with `since` or without.
+- [ ] 2.5 Run `pnpm check`.
+- [ ] Commit point: pull sync endpoint.
+
+### Native parts
+
+The development build (3.3) carries this stage's native modules, so they come
+first, and its queue runs while sections 4 to 6 are written. Until it's
+installed, "Jobs (dev)" can't run the current JavaScript (see the top of
+Stage M1), so the phone waits for 7.1.
+
+- [ ] 3.1 In `mobile/`, run
+      `pnpm expo install expo-sqlite expo-network @tanstack/react-query`.
+      TanStack Query isn't an Expo package, so `expo install` takes its
+      newest release: check that it's 5.x, like the web's. If the install
+      asks for a plugin, add it to `app.config.ts` by hand, test first in
+      `app.config.test.ts`, as in Stage M1's 3.1. Then run
+      `pnpm expo install --check` and `pnpm dlx expo-doctor`, and note the
+      three versions for 10.4.
+- [ ] 3.2 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
+      `pnpm mobile:test`.
+- [ ] Commit point: native modules for the local database.
+- [ ] 3.3 Push `dev` and check that CI passes. In `mobile/`, run
+      `eas build --profile development --platform android` (December's
+      sixth build), and note its id for 10.4. If it fails, its Gradle log
+      names the cause.
+
+### Local database and store
+
+Each step: write the test, watch it fail, then make it pass. The tests run the
+SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
+
+- [ ] 4.1 `mobile/test/nodeSqlite.test.ts`, then `mobile/src/db/adapter.ts`
+      and `mobile/test/nodeSqlite.ts`. The interface `Db`, all async:
+      `exec(sql)` for statements without parameters, `run(sql, params)`,
+      `all<T>(sql, params)` giving the rows, and `transaction(fn)`, which
+      hands `fn` the `Db` to use inside it and gives back its result. The
+      Node adapter opens an in-memory database with `DatabaseSync`. Cases:
+      rows written with `run` come back from `all`, with parameters bound by
+      position; a `transaction` whose `fn` resolves commits; one whose `fn`
+      throws rolls back everything it wrote, and the error reaches the
+      caller.
+- [ ] 4.2 `mobile/src/db/schema.test.ts`, then `schema.ts`. `migrate(db)` reads
+      `PRAGMA user_version` and runs each later step in order, each with its
+      version bump in one transaction. Version 1 creates `server_copies` and
+      `meta` as in the design's "Local database"; `outbox` and
+      `sync_problems` come with Stage M3 as version 2. Cases: a new database
+      ends at version 1 with both tables; a second `migrate` changes nothing
+      (a row written in between is still there); given a list of steps whose
+      second one throws, the database stays at version 1 without the second
+      step's table, and the error reaches the caller.
+- [ ] 4.3 Type `mobile/src/db/expoSqlite.ts`: `openDatabase()` opens `jobs.db`
+      with `expo-sqlite`'s `openDatabaseAsync`, runs `migrate`, and gives
+      the `Db` over it, with `transaction` on `withExclusiveTransactionAsync`.
+      It calls native code, so it has no Jest test, like the Kotlin module;
+      7.2 runs it on the phone. Check it against `expo-sqlite`'s SDK 58 docs,
+      and note what they say happens to other writes while an exclusive
+      transaction runs, for Stage M3, whose local changes can write during a
+      sync.
+- [ ] 4.4 `mobile/src/store/meta.test.ts`, then `meta.ts`: `getMeta(db, key)`
+      and `setMeta(db, key, value)` for `since`, `lastSyncAt` and `email`; a
+      key never set gives null.
+- [ ] 4.5 `mobile/src/store/serverCopies.test.ts`, then `serverCopies.ts`.
+      `saveCopies(db, applications)` writes each `SyncApplication` as JSON,
+      replacing a copy with the same id; `dropMissing(db, ids)` deletes the
+      copies whose id isn't in `ids` (Stage M3 adds "and has no queued
+      operation"); `listCopies(db)` and `getCopy(db, id)` give them back
+      parsed, and `getCopy` gives null for an unknown id. The test data
+      comes from `buildApplication(overrides)` in
+      `mobile/test/applications.ts`, typed `SyncApplication`.
+- [ ] 4.6 `mobile/src/store/account.test.ts`, then `account.ts`.
+      `claimLocalData(db, email)`: when `meta`'s email is another one, or
+      none, it erases the server copies and `meta`, then stores `email`; with
+      the same email it changes nothing. `eraseLocalData(db)` empties both
+      tables and keeps the schema.
+- [ ] 4.7 `mobile/src/db/DatabaseProvider.test.tsx`, then
+      `DatabaseProvider.tsx`, with `openDatabase` mocked to the Node adapter.
+      It renders nothing until the database is open, so the splash screen
+      stays up, then its children, and `useDatabase()` gives them the `Db`.
+      A failed open hides the splash screen and shows "Couldn't open the
+      local database." with the error's message, so the app never stays on
+      the splash screen.
+- [ ] 4.8 `mobile/src/store/queries.test.ts`, then `queries.ts`.
+      `readList(db)` gives the active copies (`deletedAt` null) in the web
+      list's default order (`sortApplications` from `shared/listView.js`:
+      no applied date first, then the newest applied); `readDetail(db, id)`
+      gives the active copy, or null when it's missing or in Trash.
+      `makeQueryClient()` sets `networkMode: "always"`,
+      `staleTime: Infinity` and `retry: false` as defaults, and
+      `useApplicationList()` and `useApplication(id)` read through
+      `useQuery` with the keys `["applications"]` and
+      `["applications", id]`, so invalidating `["applications"]` refreshes
+      both.
+- [ ] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: local database and store.
+
+### Sync
+
+Each step: write the test, watch it fail, then make it pass. The tests mock
+`expo-network`, SecureStore and the API as each step needs.
+
+- [ ] 5.1 `mobile/src/auth/session.test.ts`, then `session.ts`; then
+      `AuthProvider.test.tsx`, then `AuthProvider.tsx`. `checkSession()` no
+      longer calls the server: a stored session means signed in with its
+      email, none means signed out (its `GET /api/me` tests go). A new
+      `expireSession()` erases the token and email, for a sync's 401. In
+      `AuthProvider`, which now sits under the database provider: becoming
+      signed in, at start or at sign-in, first claims the local data for the
+      email (4.6); `signOut` also erases the local data and clears TanStack
+      Query's cache; and a new `expire()` signs out through
+      `expireSession()` and keeps the local data (CUJ M7).
+- [ ] 5.2 `mobile/src/sync/engine.test.ts`, then `engine.ts`.
+      `syncOnce(db, { email, send, onSlow })`, where `send(body)` posts to
+      `/api/sync` (the tests pass a fake server), sends `{ since, ops: [] }`
+      with `meta`'s `since` (null at first). Then, in one transaction, it
+      saves the copies it got, drops the ones missing from `ids`, and stores
+      `serverNow` as `since` and the phone's time as `lastSyncAt`. It gives
+      `synced`; a `NetworkError` gives `offline`, a 401 `signedOut`, and any
+      other error `failed`, each leaving the database as it was. `onSlow` is
+      called once when the answer takes more than 5 seconds (fake timers),
+      and not at all when it's faster. An answer that arrives once `meta`'s
+      email is no longer `email` (signed out, or another account) writes
+      nothing. A write that fails halfway leaves the copies and `since` as
+      they were.
+- [ ] 5.3 `mobile/src/sync/scheduler.test.ts`, then `scheduler.ts`, with fake
+      timers. `createScheduler(run)` runs one sync at a time: a `request()`
+      during a sync gets that sync's promise. After `offline` or `failed`,
+      it tries again after 30 s, 1 min, 2 min, 4 min and 8 min, then every
+      15 min, and a `synced` starts the steps over; while started, it syncs
+      again 5 minutes after each sync. `stop()` clears its timers (signed
+      out, or the app in the background), and a `signedOut` result stops it.
+      Its state, for the sync bar: whether a sync runs and is slow, the last
+      result and `lastSyncAt`, with `subscribe()` for
+      `useSyncExternalStore`.
+- [ ] 5.4 `mobile/src/sync/SyncProvider.test.tsx`, then `SyncProvider.tsx`.
+      Signed in, it starts the scheduler with `syncOnce` and the stored token
+      and syncs at once; it syncs when the app comes back to the foreground
+      (`AppState`) and when `expo-network` reports a connection again, and
+      stops while the app is in the background; after each sync it
+      invalidates `["applications"]`; a `signedOut` result calls
+      `expire()`; signed out, it stops. `useSync()` gives the scheduler's
+      state and `syncNow()`, which pull to refresh waits for.
+- [ ] 5.5 `mobile/src/sync/SyncBar.test.tsx`, then `SyncBar.tsx`: one line,
+      tested with a fake clock. "Syncing…" during the first sync, and
+      "Waking server…" while any sync is slow. After a sync, "All changes
+      synced · just now", then "· 1 min ago", "· 5 min ago", "· 2 h ago", and
+      the day (`localDay`) from a day on; after `offline`, "Offline · synced
+      5 min ago", and after `failed`, "Sync failed · synced 5 min ago", each
+      ending "· not synced yet" before any sync has worked. The text moves on
+      each minute.
+- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: pull sync in the app.
+
+### Screens
+
+Each step: write the test, watch it fail, then make it pass. The screen tests
+live in `mobile/src/__tests__/` and render with the Node database holding
+test copies, a fresh query client, and `useAuth` and `useSync` mocked.
+
+- [ ] 6.1 `mobile/src/components/StatusBadge.test.tsx`, then
+      `mobile/src/theme.ts` and `StatusBadge.tsx`: each status shows its
+      label from `STATUS_LABELS` in its own colors. `theme.ts` holds the
+      screens' spacing and text colors, and the seven badges' colors as the
+      hex values of the web's Tailwind colors in `client/src/lib/badges.ts`
+      (Saved slate, Applied blue, Interviewing amber, Offer green, Rejected
+      red, Withdrawn zinc, No response purple).
+- [ ] 6.2 `mobile/src/__tests__/index.test.tsx`, then `src/app/index.tsx`, the
+      list. The sync bar on top, then one row per active application in the
+      default order, with company, role and badge; a tap opens
+      `/applications/<id>`. Pulling down calls `syncNow()` and shows the
+      spinner until it ends. Until the first sync ends, "Loading
+      applications…"; after it, with no rows, "No applications yet.". Stage
+      M1's block ("Signed in as", "Sign out", "Runtime check") is the list's
+      footer, and the screen marks itself interactive once the list is read.
+- [ ] 6.3 `mobile/src/__tests__/detail.test.tsx`, then
+      `src/app/applications/[id]/index.tsx`, the read-only detail. The sync
+      bar; company and role; the fields in the web's order, each "Not set"
+      when empty: Status with its badge, Applied date (`displayDay`), Job URL
+      (a tap opens it in the browser), Location, Salary range, Work mode,
+      Next step, Job description and Cover letter. Then "Timeline", oldest
+      first, each entry with its badge and `formatTime`; and "Notes", newest
+      first, each with `formatTime` and "edited" once edited, or "No notes
+      yet.". Pull to refresh as on the list. An id with no active copy:
+      "Application not found.". Last, run `pnpm mobile:start` until Metro is
+      ready and stop it, so Expo Router writes the new route into
+      `.expo/types` (no phone needed).
+- [ ] 6.4 `mobile/src/__tests__/layout.test.tsx`, then `src/app/_layout.tsx`,
+      with `src/db/expoSqlite` replaced by the Node adapter. The providers,
+      outside in: `ObserveRoot`, the database provider, TanStack Query's
+      (`makeQueryClient()`), `AuthProvider`, then `SyncProvider`. The route
+      `applications/[id]/index`, titled "Application", joins `index` behind
+      the signed-in guard. Signed out, the detail route leads to the sign-in
+      screen; the existing cases still pass.
+- [ ] 6.5 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: list and detail screens.
+- [ ] 6.6 Push `dev` and check that CI passes.
+
+### On the phone
+
+- [ ] 7.1 When 3.3's build has finished, install it from its page over the
+      old "Jobs (dev)" (same package and signing key, so it updates in
+      place).
+- [ ] 7.2 With the phone on the Wi-Fi of the router the computer is plugged
+      into, run `pnpm dev:server` and `pnpm mobile:start`. Open "Jobs (dev)"
+      and sign in with the author's account (`jobs_dev`). The bar shows
+      "Syncing…", then "All changes synced · just now", and the list holds
+      the same applications as the web app on `localhost`, in the same
+      order. Open one with notes and status changes: its fields, timeline
+      and notes match the web's detail page, dates and times included. From
+      the list's footer, open "Runtime check": every check says "Pass", the
+      two date checks included.
+- [ ] 7.3 Stop `pnpm dev:server` (airplane mode would also cut the phone off
+      from Metro). Close "Jobs (dev)" (swipe it out of the recent apps) and
+      open it again: the list and that detail page show at once, and the bar
+      says "Offline · synced N min ago". Start `pnpm dev:server` again and
+      pull down on the list: "All changes synced · just now".
+- [ ] 7.4 In the web app on `localhost`, change an application's location,
+      then pull down on the phone's list: its detail page shows the new
+      location. Add an application on the web, pull down (it shows), then
+      move it to Trash and delete it forever on the web, and pull down again:
+      its row is gone. Last, tap "Sign out" (the sign-in screen), and sign in
+      again ("Loading applications…", then the list).
+
+### Docs and checklist
+
+- [ ] 8.1 In `docs/mobile-acceptance-checklist.md`, add M2.1 to M2.4 from the
+      design's Stage M2 lines, each starting where the line before leaves the
+      app, so they run in order. M2.1 starts with "Jobs" signed in with the
+      second account, which holds at least two applications, one with a note
+      and a status change, but closed, and with no request to the server for
+      20 minutes (Render's free service sleeps after 15); it opens "Jobs"
+      (the list at once, then "Waking server…" under the header, then "All
+      changes synced · just now"). M2.2 turns on airplane mode, closes and
+      opens "Jobs" again, and opens the application with the note (the list,
+      then the detail page with every field, the timeline and the note; the
+      bar says "Offline · synced …"), then turns airplane mode off ("All
+      changes synced · just now" within seconds). M2.3 changes that
+      application's location on desktop, then pulls down on the phone's list
+      and opens it (the new location). M2.4 moves another of its
+      applications to Trash on desktop and deletes it forever, then pulls
+      down on the phone's list (its row is gone).
+- [ ] 8.2 Type the README's mobile additions: the app keeps a copy of the
+      signed-in user's applications in SQLite (`jobs.db`), which
+      `POST /api/sync` fills and refreshes at start, back in the foreground,
+      when the network returns, on pull to refresh and every 5 minutes;
+      sign-out erases it; and clearing the app's storage in Android's
+      settings resets it, after which the next sign-in fills it again.
+- [ ] 8.3 Run `pnpm check`.
+- [ ] Commit point: README and mobile checklist.
+- [ ] 8.4 Push `dev` and check that CI passes.
+
+### Deploy
+
+The server part ships first: it is deployed, and the web lines it touches
+pass, before the preview APK that uses it is installed ("Data safety, rollout
+and rollback" in the design).
+
+- [ ] 9.1 On `https://jobs.<domain>`, with the author's account, take an
+      export: from this stage on, new documents are stored with
+      `conflicts: []`.
+- [ ] 9.2 Merge `dev` into `main` and push (this also brings Stage M1's
+      results). Check that CI passes on `main` and that `/healthz` shows
+      `main`'s SHA with `"db":"up"`. No new environment variables.
+- [ ] 9.3 In Render's environment variables, add the second account to
+      `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
+      answers `"db":"up"` with the same commit.
+- [ ] 9.4 On desktop, signed in to the web app with the second account, run
+      the web lines the move to `shared/` touches, adding the applications
+      each one names: S3.1 (the list's order), S4a.3 (the applied date rule),
+      S5.3 (the Delete forever question, on a new "Test" application), and
+      S6.1 to S6.4 (search, filter, sort and suggestions). Then add a note to
+      the application S4a.3 changed, so one application has a note and a
+      status change for M2.1 and M2.2. Leave the applications in place for
+      the phone's run.
+- [ ] 9.5 On `main`, in `mobile/`, run
+      `eas build --profile preview --platform android` (December's seventh
+      build, or January's first). Install "Jobs" over Stage M1's (same
+      package and signing key).
+
+### Checklist run
+
+- [ ] 10.1 With `pnpm mobile:start` stopped, open "Jobs" and sign in with the
+      second account: the list shows its applications. Swipe "Jobs" out of
+      the recent apps, close the web app's tab, and wait 20 minutes with
+      nothing polling `/healthz`. Then run M2.1 to M2.4 in order.
+- [ ] 10.2 On desktop, move every remaining application of the second account
+      to Trash and delete it forever, so the account holds nothing; on the
+      phone, pull down on the list: "No applications yet.". Then, in
+      Render's environment variables, remove the second account from
+      `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
+      `"db":"up"`, open "Jobs": its sync gets a 401, and the sign-in screen
+      shows (CUJ M8). In Atlas, `jobs_prod`'s `mobiledevices` holds no
+      document with the second account's email.
+- [ ] 10.3 Add the run to the mobile checklist's run log: a row for the
+      preview APK (M2.1 to M2.4, with its build id). Add 9.4's lines to the
+      web checklist's run log: a desktop row with the browser's version and
+      the commit.
+- [ ] 10.4 Add a decision log entry: the changes listed at the top of this
+      stage, the deploy (9.2), the build ids (3.3's and 9.5's), 3.1's
+      versions, the vendor facts checked (`node:sqlite` under Jest at 4.1,
+      `expo-sqlite`'s exclusive transactions at 4.3, Hermes's date formats
+      at 7.2) and the run (9.4, 10.1, 10.2). Tick the steps.
+- [ ] Commit point: Mobile Stage M2 results (stays on `dev` until Stage M3's
       merge).
