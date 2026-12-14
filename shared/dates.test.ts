@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { displayDay, formatTime, localDay, todayLocal } from "./dates";
+import { displayDay, formatTime, localDay, todayLocal } from "./dates.js";
 
 afterEach(() => {
   vi.useRealTimers();

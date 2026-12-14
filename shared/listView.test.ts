@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary } from "../test/responses";
-import { STATUSES } from "../../../shared/fields.js";
+import { buildSummary } from "./testData.js";
+import { STATUSES } from "./fields.js";
 import {
   filterApplications,
   listSearch,
@@ -8,7 +8,7 @@ import {
   searchApplications,
   sortApplications,
   toggleSort,
-} from "./listView";
+} from "./listView.js";
 
 const ids = (list: { id: string }[]) => list.map((row) => row.id);
 

@@ -1,4 +1,4 @@
-import type { Status } from "../../../shared/fields.js";
+import type { Status } from "./fields.js";
 
 // The applied date rule: a change to applied with no date fills in today's
 // local date, which the user can still change. Every other change keeps the

@@ -1,5 +1,5 @@
-import type { ApplicationSummary } from "../../../shared/api.js";
-import { compareText } from "./listView";
+import type { ApplicationSummary } from "./api.js";
+import { compareText } from "./listView.js";
 
 // The values a field holds across the list, for the form's suggestions:
 // trimmed, without blanks, one per spelling ignoring case (the spelling of

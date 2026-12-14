@@ -25,9 +25,9 @@ import {
 } from "../../../shared/fields.js";
 import { ApiError, apiFetch } from "../api";
 import CharCounter from "../components/CharCounter";
-import { nextAppliedDate } from "../lib/appliedDateRule";
-import { todayLocal } from "../lib/dates";
-import { distinctValues } from "../lib/distinctValues";
+import { nextAppliedDate } from "../../../shared/appliedDateRule.js";
+import { todayLocal } from "../../../shared/dates.js";
+import { distinctValues } from "../../../shared/distinctValues.js";
 import NotFoundPage from "./NotFoundPage";
 
 type Values = Record<WritableField, string>;

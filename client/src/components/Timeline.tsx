@@ -1,5 +1,5 @@
 import type { StatusHistoryEntry } from "../../../shared/api.js";
-import { formatTime } from "../lib/dates";
+import { formatTime } from "../../../shared/dates.js";
 import StatusBadge from "./StatusBadge";
 
 // Oldest first for the server's ISO timestamps, which sort as text.

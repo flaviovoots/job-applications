@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import type { Note } from "../../../shared/api.js";
 import { LIMITS } from "../../../shared/fields.js";
 import { ApiError, apiFetch } from "../api";
-import { formatTime } from "../lib/dates";
+import { formatTime } from "../../../shared/dates.js";
 import CharCounter from "./CharCounter";
 
 const textareaClass = "rounded border border-gray-300 px-2 py-1";

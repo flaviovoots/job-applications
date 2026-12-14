@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary } from "../test/responses";
-import { distinctValues } from "./distinctValues";
+import { buildSummary } from "./testData.js";
+import { distinctValues } from "./distinctValues.js";
 
 describe("distinctValues", () => {
   // The newest row sits in the middle, so neither the first nor the last

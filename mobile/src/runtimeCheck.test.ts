@@ -15,6 +15,14 @@ describe("runRuntimeChecks", () => {
         pass: true,
         detail: "Duties:\n•one\n•two",
       },
+      { name: "displayDay dateStyle", pass: true, detail: "Nov 10, 2026" },
+      {
+        name: "formatTime dateStyle + timeStyle",
+        pass: true,
+        detail: expect.stringMatching(
+          /^Nov 10, 2026\D+\d{1,2}:\d{2}\s?[AP]M$/u,
+        ),
+      },
     ]);
   });
 
@@ -48,11 +56,27 @@ describe("runRuntimeChecks", () => {
       true,
       false,
       true,
+      true,
+      true,
     ]);
     expect(results[2]).toEqual({
       name: "Intl timeZone",
       pass: false,
       detail: "Invalid time zone: America/New_York",
     });
+  });
+
+  it("fails a check whose result doesn't match its pattern, showing both", () => {
+    const results = runRuntimeChecks([
+      { name: "pattern", expected: /^\d+:\d{2}$/, run: () => "11/10/2026" },
+    ]);
+
+    expect(results).toEqual([
+      {
+        name: "pattern",
+        pass: false,
+        detail: 'expected a match for /^\\d+:\\d{2}$/, got "11/10/2026"',
+      },
+    ]);
   });
 });

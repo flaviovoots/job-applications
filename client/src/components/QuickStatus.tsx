@@ -10,8 +10,8 @@ import {
   type Status,
 } from "../../../shared/fields.js";
 import { ApiError, apiFetch } from "../api";
-import { nextAppliedDate } from "../lib/appliedDateRule";
-import { todayLocal } from "../lib/dates";
+import { nextAppliedDate } from "../../../shared/appliedDateRule.js";
+import { todayLocal } from "../../../shared/dates.js";
 
 type StatusChange = Partial<Pick<ApplicationInput, "status" | "appliedDate">>;
 

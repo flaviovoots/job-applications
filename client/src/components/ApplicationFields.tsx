@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ApplicationDetail, TrashedDetail } from "../../../shared/api.js";
 import { WORK_MODE_LABELS } from "../../../shared/fields.js";
-import { displayDay } from "../lib/dates";
+import { displayDay } from "../../../shared/dates.js";
 import StatusBadge from "./StatusBadge";
 
 // One term and its definition; an empty value shows "Not set".

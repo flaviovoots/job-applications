@@ -1,10 +1,10 @@
-import type { ApplicationSummary } from "../../../shared/api.js";
+import type { ApplicationSummary } from "./api.js";
 import {
   CLOSED_STATUSES,
   OPEN_STATUSES,
   STATUSES,
   type Status,
-} from "../../../shared/fields.js";
+} from "./fields.js";
 
 // Lower case with accents stripped, so "São" and "sao" compare equal.
 export function normalizeText(text: string): string {
@@ -101,7 +101,7 @@ export function sortApplications(
 ): ApplicationSummary[] {
   const { key, dir } = sort ?? DEFAULT_SORT;
   const sign = dir === "asc" ? 1 : -1;
-  return list.toSorted((a, b) => {
+  return [...list].sort((a, b) => {
     if (key === "appliedDate" && a.appliedDate !== b.appliedDate) {
       if (a.appliedDate === null) return -1;
       if (b.appliedDate === null) return 1;

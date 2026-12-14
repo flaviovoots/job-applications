@@ -4,8 +4,8 @@ import type { TrashedDetail } from "../../../shared/api.js";
 import { ApiError, apiFetch } from "../api";
 import ApplicationFields from "../components/ApplicationFields";
 import Timeline from "../components/Timeline";
-import { purgeMessage } from "../lib/confirmText";
-import { localDay } from "../lib/dates";
+import { purgeMessage } from "../../../shared/confirmText.js";
+import { localDay } from "../../../shared/dates.js";
 import NotFoundPage from "./NotFoundPage";
 
 const button = "rounded border border-gray-300 px-3 py-1 disabled:opacity-50";

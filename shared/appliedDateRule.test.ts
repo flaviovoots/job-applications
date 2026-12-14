@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextAppliedDate } from "./appliedDateRule";
+import { nextAppliedDate } from "./appliedDateRule.js";
 
 const today = "2026-11-14";
 

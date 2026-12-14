@@ -2619,6 +2619,9 @@ page does (`displayDay`, `formatTime`), and the runtime check gains a check
 of their `dateStyle` and `timeStyle` formats, which Stage M0 didn't run on
 Hermes (1.1, 1.2); `sortApplications` sorts a copy with
 `[...list].sort(compare)`, since Hermes has no `toSorted` (Stage M0) (1.1);
+`buildSummary`, which the moved tests use, moves from
+`client/src/test/responses.ts` to `shared/testData.ts`, and `responses.ts`
+re-exports it, so nothing in `shared/` imports from `client/` (1.1);
 `Conflict` sits in `shared/api.ts` beside `Note`, since `ApplicationDetail`
 holds it, and `shared/sync.ts` imports it from there (2.1); until Stage M3,
 `SyncRequest.ops` is typed `never[]` and the server answers 400 to a request

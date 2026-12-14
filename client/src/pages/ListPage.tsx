@@ -15,8 +15,8 @@ import {
 import { apiFetch } from "../api";
 import RowMenu from "../components/RowMenu";
 import StatusBadge from "../components/StatusBadge";
-import { purgeMessage } from "../lib/confirmText";
-import { displayDay, localDay } from "../lib/dates";
+import { purgeMessage } from "../../../shared/confirmText.js";
+import { displayDay, localDay } from "../../../shared/dates.js";
 import {
   filterApplications,
   listSearch,
@@ -28,7 +28,7 @@ import {
   type Sort,
   type SortKey,
   type StatusFilter,
-} from "../lib/listView";
+} from "../../../shared/listView.js";
 
 // Shown from Tailwind's sm breakpoint up; below it, company, role and status
 // fit a phone without sideways scrolling.

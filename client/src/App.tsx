@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, Route, Routes } from "react-router";
 import SignedOutBanner from "./components/SignedOutBanner";
-import { todayLocal } from "./lib/dates";
+import { todayLocal } from "../../shared/dates.js";
 import ApplicationFormPage from "./pages/ApplicationFormPage";
 import DetailPage from "./pages/DetailPage";
 import ListPage from "./pages/ListPage";
