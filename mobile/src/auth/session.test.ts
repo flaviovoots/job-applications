@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 
 import GoogleSignIn from "../../modules/google-sign-in";
 import { getConfig } from "../config";
-import { checkSession, signIn, signOut } from "./session";
+import { checkSession, expireSession, signIn, signOut } from "./session";
 import { eraseSession, getDeviceId, getSession, saveSession } from "./storage";
 
 // The real module throws on import outside a build that has it.
@@ -22,14 +22,6 @@ function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
-}
-
-// Render's page while the server wakes up, or a proxy's error page.
-function htmlResponse(status: number): Response {
-  return new Response("<html>Loading</html>", {
-    status,
-    headers: { "Content-Type": "text/html" },
   });
 }
 
@@ -140,66 +132,41 @@ describe("signIn", () => {
   });
 });
 
+// The app opens from the phone alone, so a sleeping server never holds the
+// splash screen up.
 describe("checkSession", () => {
-  it("is signed out without a stored session, without calling the server", async () => {
-    jest.mocked(getSession).mockResolvedValue(null);
+  it("is signed in with the stored email, without calling the server", async () => {
     const fetchSpy = mockFetch(jsonResponse(200, { email: "a@example.com" }));
-
-    await expect(checkSession()).resolves.toEqual({ kind: "signedOut" });
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("is signed in with the email from GET /api/me, stored again", async () => {
-    const fetchSpy = mockFetch(jsonResponse(200, { email: "new@example.com" }));
-
-    await expect(checkSession()).resolves.toEqual({
-      kind: "signedIn",
-      email: "new@example.com",
-    });
-    expect(fetchSpy).toHaveBeenCalledWith(
-      `${API}/api/me`,
-      expect.objectContaining({
-        method: "GET",
-        headers: { Authorization: "Bearer tok-1" },
-      }),
-    );
-    expect(saveSession).toHaveBeenCalledWith({
-      token: "tok-1",
-      email: "new@example.com",
-    });
-  });
-
-  it("erases the session and is signed out on a 401", async () => {
-    mockFetch(jsonResponse(401, { error: "Not signed in" }));
-
-    await expect(checkSession()).resolves.toEqual({ kind: "signedOut" });
-    expect(eraseSession).toHaveBeenCalled();
-  });
-
-  // The app opens offline. Only a 401 says the token no longer works.
-  it.each([
-    ["the network fails", () => mockFetchFailure()],
-    [
-      "the server answers 500",
-      () => mockFetch(jsonResponse(500, { error: "Internal server error" })),
-    ],
-    ["the server is waking up", () => mockFetch(htmlResponse(503))],
-  ])("is signed in with the stored email when %s", async (_name, arrange) => {
-    arrange();
 
     await expect(checkSession()).resolves.toEqual({
       kind: "signedIn",
       email: "a@example.com",
     });
-    expect(eraseSession).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("is signed out without a stored session", async () => {
+    jest.mocked(getSession).mockResolvedValue(null);
+
+    await expect(checkSession()).resolves.toEqual({ kind: "signedOut" });
   });
 
   // The app would otherwise stay on its loading screen.
   it("is signed out when SecureStore can't be read", async () => {
     jest.mocked(getSession).mockRejectedValue(new Error("Could not decrypt"));
-    const fetchSpy = mockFetch(jsonResponse(200, { email: "a@example.com" }));
 
     await expect(checkSession()).resolves.toEqual({ kind: "signedOut" });
+  });
+});
+
+describe("expireSession", () => {
+  // The server has already refused the token, so there's nothing to end there.
+  it("erases the session without calling the server", async () => {
+    const fetchSpy = mockFetch(new Response(null, { status: 204 }));
+
+    await expireSession();
+
+    expect(eraseSession).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

@@ -7,11 +7,14 @@ import {
 import { Observe } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
 
+import { openNodeDb } from "../../test/nodeSqlite";
 import RootLayout from "../app/_layout";
 import Index from "../app/index";
 import RuntimeCheck from "../app/runtime-check";
 import SignIn from "../app/sign-in";
 import { checkSession, type Session, signIn, signOut } from "../auth/session";
+import { openDatabase } from "../db/expoSqlite";
+import { migrate } from "../db/schema";
 
 // A factory, since the real file imports the sign-in module, which throws
 // on import outside a build that has it.
@@ -20,6 +23,8 @@ jest.mock("../auth/session", () => ({
   signIn: jest.fn(),
   signOut: jest.fn(),
 }));
+// A factory, since the real file loads expo-sqlite's native module.
+jest.mock("../db/expoSqlite", () => ({ openDatabase: jest.fn() }));
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
   hide: jest.fn(),
@@ -66,8 +71,11 @@ function pending<T>(): [Promise<T>, (value: T) => Promise<void>] {
   return [promise, (value) => act(async () => answer(value))];
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.resetAllMocks();
+  const db = openNodeDb();
+  await migrate(db);
+  jest.mocked(openDatabase).mockResolvedValue(db);
 });
 
 it("keeps the splash screen up until the session is checked", async () => {

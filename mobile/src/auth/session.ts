@@ -59,33 +59,25 @@ export async function signIn(): Promise<SignInResult> {
 }
 
 /**
- * The session the app opens with. Only a 401 signs out: offline, or while
- * the server fails, the stored email stays signed in.
+ * The session the app opens with, from the phone alone. The server may be
+ * asleep, so the first sync finds out whether the token still works.
  */
 export async function checkSession(): Promise<Session> {
-  let stored: StoredSession | null;
   try {
-    stored = await getSession();
+    const stored = await getSession();
+    return stored
+      ? { kind: "signedIn", email: stored.email }
+      : { kind: "signedOut" };
   } catch {
     // An unreadable SecureStore can't give a token; the next sign-in
     // overwrites it.
     return { kind: "signedOut" };
   }
-  if (!stored) return { kind: "signedOut" };
+}
 
-  try {
-    const { email } = await apiFetch<{ email: string }>("/api/me", {
-      token: stored.token,
-    });
-    await saveSession({ token: stored.token, email });
-    return { kind: "signedIn", email };
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
-      await eraseSession();
-      return { kind: "signedOut" };
-    }
-    return { kind: "signedIn", email: stored.email };
-  }
+/** Erases a session whose token the server no longer accepts (a 401). */
+export async function expireSession(): Promise<void> {
+  await eraseSession();
 }
 
 /** Signs this phone out. The device id stays. */

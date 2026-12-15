@@ -35,9 +35,11 @@ export function makeQueryClient(): QueryClient {
   });
 }
 
-// Every key starts with it, so invalidating it refreshes the list and the
-// details.
-const APPLICATIONS = "applications";
+/**
+ * Every key starts with it, so invalidating it refreshes the list and the
+ * details.
+ */
+export const APPLICATIONS = "applications";
 
 export function useApplicationList() {
   const db = useDatabase();

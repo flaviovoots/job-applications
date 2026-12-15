@@ -26,6 +26,7 @@ beforeEach(() => {
     state: { kind: "signedOut" },
     signIn,
     signOut: jest.fn(),
+    expire: jest.fn(),
   };
   jest.mocked(useAuth).mockReturnValue(auth);
 });

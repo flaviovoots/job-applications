@@ -1,25 +1,35 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Observe, ObserveRoot } from "expo-observe";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
+import { DatabaseProvider } from "../db/DatabaseProvider";
+import { makeQueryClient } from "../store/queries";
 
 // Per-route timings in Expo Observe. The integration must be on before any
 // screen mounts, and can't change after.
 Observe.configure({ integrations: { "expo-router": true } });
 
-// The splash screen stays up until the stored session is checked, so a
-// signed-in phone never flashes the sign-in screen.
+// The splash screen stays up until the database is open and the stored
+// session is checked, so a signed-in phone never flashes the sign-in screen.
 void SplashScreen.preventAutoHideAsync();
 
-// ObserveRoot measures the time to the first render.
+// ObserveRoot measures the time to the first render. AuthProvider claims and
+// erases the local data, so it sits under the database and the query cache.
 export default function RootLayout() {
+  const [queryClient] = useState(makeQueryClient);
+
   return (
     <ObserveRoot>
-      <AuthProvider>
-        <RootStack />
-      </AuthProvider>
+      <DatabaseProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <RootStack />
+          </AuthProvider>
+        </QueryClientProvider>
+      </DatabaseProvider>
     </ObserveRoot>
   );
 }

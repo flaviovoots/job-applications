@@ -2669,8 +2669,17 @@ keeping the local data as in CUJ M7, and the app no longer calls
 `GET /api/me` (5.1); sign-out erases the local data, and signing in with
 another account erases it before the first sync without asking, since
 nothing is queued before Stage M3, which brings CUJ M7's question (4.6, 5.1);
-a sync whose answer comes after sign-out or an account change writes nothing
-(5.2); with no queue yet, the sync bar's other texts are "Syncing…",
+each sign-in also clears TanStack Query's cache, which outlives a 401's
+sign-out and would show the account before's list (5.1); the layout gets the
+database and query providers at 5.1, not 6.4, since `AuthProvider` needs them;
+a sync whose answer comes after sign-out or an account change writes nothing,
+and neither does one asked for before the same account signed out and in again,
+whose answer lacks the applications unchanged since the last sync (5.2); the
+network-back trigger waits for `isInternetReachable`, not `isConnected`, which
+can turn true before requests work, and counts the network as unreachable until
+`expo-network`'s first event, since Android sends none while there's no network
+and M2.2 opens the app in airplane mode (5.4); with no queue yet, the sync
+bar's other texts are "Syncing…",
 "Offline · synced 5 min ago", "Sync failed · synced 5 min ago", and "… · not
 synced yet" before the first sync (5.5); Stage M1's signed-in block ("Signed
 in as", "Sign out", "Runtime check") becomes the list's footer until Stage
@@ -2866,24 +2875,27 @@ SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
       `["applications", id]`, so invalidating `["applications"]` refreshes
       both.
 - [x] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: local database and store.
+- [x] Commit point: local database and store.
 
 ### Sync
 
 Each step: write the test, watch it fail, then make it pass. The tests mock
 `expo-network`, SecureStore and the API as each step needs.
 
-- [ ] 5.1 `mobile/src/auth/session.test.ts`, then `session.ts`; then
+- [x] 5.1 `mobile/src/auth/session.test.ts`, then `session.ts`; then
       `AuthProvider.test.tsx`, then `AuthProvider.tsx`. `checkSession()` no
       longer calls the server: a stored session means signed in with its
       email, none means signed out (its `GET /api/me` tests go). A new
       `expireSession()` erases the token and email, for a sync's 401. In
       `AuthProvider`, which now sits under the database provider: becoming
       signed in, at start or at sign-in, first claims the local data for the
-      email (4.6); `signOut` also erases the local data and clears TanStack
-      Query's cache; and a new `expire()` signs out through
-      `expireSession()` and keeps the local data (CUJ M7).
-- [ ] 5.2 `mobile/src/sync/engine.test.ts`, then `engine.ts`.
+      email (4.6) and clears TanStack Query's cache; `signOut` also erases
+      the local data and clears the cache; and a new `expire()` signs out
+      through `expireSession()` and keeps the local data (CUJ M7).
+      `_layout.tsx` gets the database provider and TanStack Query's around
+      `AuthProvider`, which needs both, and `layout.test.tsx` the Node
+      adapter.
+- [x] 5.2 `mobile/src/sync/engine.test.ts`, then `engine.ts`.
       `syncOnce(db, { email, send, onSlow })`, where `send(body)` posts to
       `/api/sync` (the tests pass a fake server), sends `{ since, ops: [] }`
       with `meta`'s `since` (null at first). Then, in one transaction, it
@@ -2893,36 +2905,45 @@ Each step: write the test, watch it fail, then make it pass. The tests mock
       other error `failed`, each leaving the database as it was. `onSlow` is
       called once when the answer takes more than 5 seconds (fake timers),
       and not at all when it's faster. An answer that arrives once `meta`'s
-      email is no longer `email` (signed out, or another account) writes
-      nothing. A write that fails halfway leaves the copies and `since` as
-      they were.
-- [ ] 5.3 `mobile/src/sync/scheduler.test.ts`, then `scheduler.ts`, with fake
-      timers. `createScheduler(run)` runs one sync at a time: a `request()`
-      during a sync gets that sync's promise. After `offline` or `failed`,
-      it tries again after 30 s, 1 min, 2 min, 4 min and 8 min, then every
-      15 min, and a `synced` starts the steps over; while started, it syncs
-      again 5 minutes after each sync. `stop()` clears its timers (signed
-      out, or the app in the background), and a `signedOut` result stops it.
+      email is no longer `email` (signed out, or another account), or its
+      `since` no longer the one sent (signed out, then in again), writes
+      nothing and gives `failed`. The transaction starts with a write that
+      changes nothing, then reads both. A write that fails halfway leaves
+      the copies and `since` as they were.
+- [x] 5.3 `mobile/src/sync/scheduler.test.ts`, then `scheduler.ts`, with fake
+      timers. `createScheduler(run, lastSyncAt)`, where `run(onSlow)` does
+      one sync and `lastSyncAt` is `meta`'s, runs one sync at a time: a
+      `request()` during a sync gets that sync's promise. `start()` syncs at
+      once. After `offline` or `failed`, it tries again after 30 s, 1 min,
+      2 min, 4 min and 8 min, then every 15 min, and a `synced` or a new
+      `start()` starts the steps over; while started, it syncs again
+      5 minutes after each sync that worked. `stop()` clears its timers
+      (signed out, or the app in the background), and a `signedOut` result
+      stops it.
       Its state, for the sync bar: whether a sync runs and is slow, the last
       result and `lastSyncAt`, with `subscribe()` for
       `useSyncExternalStore`.
-- [ ] 5.4 `mobile/src/sync/SyncProvider.test.tsx`, then `SyncProvider.tsx`.
+- [x] 5.4 `mobile/src/sync/SyncProvider.test.tsx`, then `SyncProvider.tsx`.
       Signed in, it starts the scheduler with `syncOnce` and the stored token
       and syncs at once; it syncs when the app comes back to the foreground
-      (`AppState`) and when `expo-network` reports a connection again, and
-      stops while the app is in the background; after each sync it
-      invalidates `["applications"]`; a `signedOut` result calls
-      `expire()`; signed out, it stops. `useSync()` gives the scheduler's
-      state and `syncNow()`, which pull to refresh waits for.
-- [ ] 5.5 `mobile/src/sync/SyncBar.test.tsx`, then `SyncBar.tsx`: one line,
+      (`AppState`) and when `expo-network` reports the internet reachable
+      again, and stops while the app is in the background; after a sync that
+      worked it invalidates `["applications"]`, and the state says `synced`
+      once the screens have read it again; a `signedOut` result calls
+      `expire()`; signed out, it stops, and a `signedOut` result that comes
+      after that doesn't call `expire()`, which would erase the session of a
+      new sign-in. `useSync()` gives the scheduler's state and `syncNow()`,
+      which pull to refresh waits for.
+- [x] 5.5 `mobile/src/sync/SyncBar.test.tsx`, then `SyncBar.tsx`: one line,
       tested with a fake clock. "Syncing…" during the first sync, and
       "Waking server…" while any sync is slow. After a sync, "All changes
       synced · just now", then "· 1 min ago", "· 5 min ago", "· 2 h ago", and
       the day (`localDay`) from a day on; after `offline`, "Offline · synced
       5 min ago", and after `failed`, "Sync failed · synced 5 min ago", each
-      ending "· not synced yet" before any sync has worked. The text moves on
-      each minute.
-- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+      ending "· not synced yet" before any sync has worked. A later sync that
+      isn't slow leaves the text as it was. The text moves on at each full
+      minute since the last sync.
+- [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: pull sync in the app.
 
 ### Screens
@@ -2958,13 +2979,14 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       "Application not found.". Last, run `pnpm mobile:start` until Metro is
       ready and stop it, so Expo Router writes the new route into
       `.expo/types` (no phone needed).
-- [ ] 6.4 `mobile/src/__tests__/layout.test.tsx`, then `src/app/_layout.tsx`,
-      with `src/db/expoSqlite` replaced by the Node adapter. The providers,
-      outside in: `ObserveRoot`, the database provider, TanStack Query's
-      (`makeQueryClient()`), `AuthProvider`, then `SyncProvider`. The route
-      `applications/[id]/index`, titled "Application", joins `index` behind
-      the signed-in guard. Signed out, the detail route leads to the sign-in
-      screen; the existing cases still pass.
+- [ ] 6.4 `mobile/src/__tests__/layout.test.tsx`, then `src/app/_layout.tsx`.
+      Since 5.1, the test runs on the Node adapter in place of
+      `src/db/expoSqlite`. `SyncProvider` goes inside `AuthProvider`, so the
+      providers are, outside in: `ObserveRoot`, the database provider,
+      TanStack Query's (`makeQueryClient()`), `AuthProvider`, then
+      `SyncProvider`. The route `applications/[id]/index`, titled
+      "Application", joins `index` behind the signed-in guard. Signed out, the
+      detail route leads to the sign-in screen; the existing cases still pass.
 - [ ] 6.5 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: list and detail screens.
 - [ ] 6.6 Push `dev` and check that CI passes.
