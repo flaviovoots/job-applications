@@ -2634,10 +2634,22 @@ version 2, so the in-place upgrade runs on a real phone before the Done check
 (4.2); `meta` holds `since`, `lastSyncAt` and `email`, without the design's
 `deviceId`, which Stage M1 keeps in SecureStore (4.4); the adapter's
 `transaction(fn)` hands `fn` the database to use inside it, as
-`expo-sqlite`'s exclusive transactions need (4.1); the `expo-sqlite` adapter
+`expo-sqlite`'s exclusive transactions need (4.1); Jest loads `node:sqlite`
+with no warning on Node 24.22, and `mobile/` gains `@types/node` 24 as a
+development dependency (the root's version) for it, referenced only from
+`mobile/test/nodeSqlite.ts`, so `tsconfig.json`'s `types` stays `["jest"]`
+(4.1); the `expo-sqlite` adapter
 has no Jest test, since it calls native code, like the Kotlin module, while
 every SQL statement runs in the tests on `node:sqlite` through the same
-interface, and on the phone at 7.2 (4.3); `expo-network`, for the
+interface, and on the phone at 7.2 (4.3); an exclusive transaction runs on
+its own connection, and `expo-sqlite`'s docs say other writes meanwhile abort
+with "database is locked", so each connection sets a `busy_timeout` of 5
+seconds and they wait instead, and the database uses a write-ahead log, since
+with the default journal a read in progress makes a transaction's commit fail
+(4.3); even so, a transaction that reads before its first write fails at once
+if another connection wrote in between, so one that can overlap other writes
+(a sync at 5.2, Stage M3's local changes) writes first or is tried again
+(4.3); `expo-network`, for the
 network-back trigger, comes in this stage's development build with
 `expo-sqlite`, and TanStack Query comes in with the local queries (3.1);
 `expo install --check` then asked for Expo's patch release of 2026-12-12
@@ -2758,7 +2770,7 @@ From 2.2 on, each step: write the test, watch it fail, then make it pass.
       takes its id out of `ids`. Bob's applications never show in Alice's
       `applications` or `ids`, with `since` or without.
 - [x] 2.5 Run `pnpm check`.
-- [ ] Commit point: pull sync endpoint.
+- [x] Commit point: pull sync endpoint.
 
 ### Native parts
 
@@ -2778,7 +2790,7 @@ Stage M1), so the phone waits for 7.1.
 - [x] 3.2 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
       `pnpm mobile:test`.
 - [x] Commit point: native modules for the local database.
-- [ ] 3.3 Push `dev` and check that CI passes. In `mobile/`, run
+- [x] 3.3 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       sixth build), and note its id for 10.4. If it fails, its Gradle log
       names the cause.
@@ -2788,7 +2800,7 @@ Stage M1), so the phone waits for 7.1.
 Each step: write the test, watch it fail, then make it pass. The tests run the
 SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
 
-- [ ] 4.1 `mobile/test/nodeSqlite.test.ts`, then `mobile/src/db/adapter.ts`
+- [x] 4.1 `mobile/test/nodeSqlite.test.ts`, then `mobile/src/db/adapter.ts`
       and `mobile/test/nodeSqlite.ts`. The interface `Db`, all async:
       `exec(sql)` for statements without parameters, `run(sql, params)`,
       `all<T>(sql, params)` giving the rows, and `transaction(fn)`, which
@@ -2798,27 +2810,31 @@ SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
       position; a `transaction` whose `fn` resolves commits; one whose `fn`
       throws rolls back everything it wrote, and the error reaches the
       caller.
-- [ ] 4.2 `mobile/src/db/schema.test.ts`, then `schema.ts`. `migrate(db)` reads
+- [x] 4.2 `mobile/src/db/schema.test.ts`, then `schema.ts`. `migrate(db)` reads
       `PRAGMA user_version` and runs each later step in order, each with its
       version bump in one transaction. Version 1 creates `server_copies` and
       `meta` as in the design's "Local database"; `outbox` and
       `sync_problems` come with Stage M3 as version 2. Cases: a new database
       ends at version 1 with both tables; a second `migrate` changes nothing
-      (a row written in between is still there); given a list of steps whose
-      second one throws, the database stays at version 1 without the second
-      step's table, and the error reaches the caller.
-- [ ] 4.3 Type `mobile/src/db/expoSqlite.ts`: `openDatabase()` opens `jobs.db`
+      (a row written in between is still there); a database at version 1,
+      given a list of two steps, runs only the second and keeps its rows;
+      given a list of steps whose second one throws, the database stays at
+      version 1 without the second step's table, and the error reaches the
+      caller.
+- [x] 4.3 Type `mobile/src/db/expoSqlite.ts`: `openDatabase()` opens `jobs.db`
       with `expo-sqlite`'s `openDatabaseAsync`, runs `migrate`, and gives
       the `Db` over it, with `transaction` on `withExclusiveTransactionAsync`.
+      It turns on the write-ahead log before `migrate`, and sets
+      `busy_timeout` on the main connection and on each transaction's.
       It calls native code, so it has no Jest test, like the Kotlin module;
       7.2 runs it on the phone. Check it against `expo-sqlite`'s SDK 58 docs,
       and note what they say happens to other writes while an exclusive
       transaction runs, for Stage M3, whose local changes can write during a
       sync.
-- [ ] 4.4 `mobile/src/store/meta.test.ts`, then `meta.ts`: `getMeta(db, key)`
+- [x] 4.4 `mobile/src/store/meta.test.ts`, then `meta.ts`: `getMeta(db, key)`
       and `setMeta(db, key, value)` for `since`, `lastSyncAt` and `email`; a
       key never set gives null.
-- [ ] 4.5 `mobile/src/store/serverCopies.test.ts`, then `serverCopies.ts`.
+- [x] 4.5 `mobile/src/store/serverCopies.test.ts`, then `serverCopies.ts`.
       `saveCopies(db, applications)` writes each `SyncApplication` as JSON,
       replacing a copy with the same id; `dropMissing(db, ids)` deletes the
       copies whose id isn't in `ids` (Stage M3 adds "and has no queued
@@ -2826,19 +2842,19 @@ SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
       parsed, and `getCopy` gives null for an unknown id. The test data
       comes from `buildApplication(overrides)` in
       `mobile/test/applications.ts`, typed `SyncApplication`.
-- [ ] 4.6 `mobile/src/store/account.test.ts`, then `account.ts`.
+- [x] 4.6 `mobile/src/store/account.test.ts`, then `account.ts`.
       `claimLocalData(db, email)`: when `meta`'s email is another one, or
       none, it erases the server copies and `meta`, then stores `email`; with
       the same email it changes nothing. `eraseLocalData(db)` empties both
       tables and keeps the schema.
-- [ ] 4.7 `mobile/src/db/DatabaseProvider.test.tsx`, then
+- [x] 4.7 `mobile/src/db/DatabaseProvider.test.tsx`, then
       `DatabaseProvider.tsx`, with `openDatabase` mocked to the Node adapter.
       It renders nothing until the database is open, so the splash screen
       stays up, then its children, and `useDatabase()` gives them the `Db`.
       A failed open hides the splash screen and shows "Couldn't open the
       local database." with the error's message, so the app never stays on
       the splash screen.
-- [ ] 4.8 `mobile/src/store/queries.test.ts`, then `queries.ts`.
+- [x] 4.8 `mobile/src/store/queries.test.tsx`, then `queries.ts`.
       `readList(db)` gives the active copies (`deletedAt` null) in the web
       list's default order (`sortApplications` from `shared/listView.js`:
       no applied date first, then the newest applied); `readDetail(db, id)`
@@ -2849,7 +2865,7 @@ SQL on Node's `node:sqlite`, through the adapter in `mobile/test/`.
       `useQuery` with the keys `["applications"]` and
       `["applications", id]`, so invalidating `["applications"]` refreshes
       both.
-- [ ] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 4.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: local database and store.
 
 ### Sync
