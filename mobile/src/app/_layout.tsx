@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
 import { DatabaseProvider } from "../db/DatabaseProvider";
 import { makeQueryClient } from "../store/queries";
+import { SyncProvider } from "../sync/SyncProvider";
 
 // Per-route timings in Expo Observe. The integration must be on before any
 // screen mounts, and can't change after.
@@ -18,6 +19,7 @@ void SplashScreen.preventAutoHideAsync();
 
 // ObserveRoot measures the time to the first render. AuthProvider claims and
 // erases the local data, so it sits under the database and the query cache.
+// SyncProvider syncs only while signed in, so it sits under AuthProvider.
 export default function RootLayout() {
   const [queryClient] = useState(makeQueryClient);
 
@@ -26,7 +28,9 @@ export default function RootLayout() {
       <DatabaseProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <RootStack />
+            <SyncProvider>
+              <RootStack />
+            </SyncProvider>
           </AuthProvider>
         </QueryClientProvider>
       </DatabaseProvider>
@@ -35,8 +39,8 @@ export default function RootLayout() {
 }
 
 // A guarded screen sends the app to the first screen open: the sign-in
-// screen when signed out (under the splash screen while loading), the
-// signed-in screen when signed in. The runtime check is always open.
+// screen when signed out (under the splash screen while loading), the list
+// when signed in. The runtime check is always open.
 function RootStack() {
   const { state } = useAuth();
   const loading = state.kind === "loading";
@@ -52,6 +56,10 @@ function RootStack() {
         <Stack.Screen
           name="index"
           options={{ title: "Job Applications Tracker" }}
+        />
+        <Stack.Screen
+          name="applications/[id]/index"
+          options={{ title: "Application" }}
         />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

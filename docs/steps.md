@@ -2685,8 +2685,10 @@ synced yet" before the first sync (5.5); Stage M1's signed-in block ("Signed
 in as", "Sign out", "Runtime check") becomes the list's footer until Stage
 M5's menu takes Sign out, so the M0 and M1 lines read as before (6.2); until
 the first sync ends, the list says "Loading applications…", not "No
-applications yet." (6.2); pull to refresh works on the detail screen too, and
-an id with no active copy there (moved to Trash or deleted elsewhere) shows
+applications yet.", and if the phone's copies can't be read, "Couldn't read the
+applications.", as the detail does with "Couldn't read the application." (6.2,
+6.3); pull to refresh works on the detail screen too, and an id with no active
+copy there (moved to Trash or deleted elsewhere) shows
 "Application not found." until Stage M5 brings Trash to the phone (6.3); the
 development build loads its JavaScript from the computer over Wi-Fi, so its
 offline check stops `pnpm dev:server` instead of turning on airplane mode,
@@ -2944,7 +2946,7 @@ Each step: write the test, watch it fail, then make it pass. The tests mock
       isn't slow leaves the text as it was. The text moves on at each full
       minute since the last sync.
 - [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: pull sync in the app.
+- [x] Commit point: pull sync in the app.
 
 ### Screens
 
@@ -2952,14 +2954,14 @@ Each step: write the test, watch it fail, then make it pass. The screen tests
 live in `mobile/src/__tests__/` and render with the Node database holding
 test copies, a fresh query client, and `useAuth` and `useSync` mocked.
 
-- [ ] 6.1 `mobile/src/components/StatusBadge.test.tsx`, then
+- [x] 6.1 `mobile/src/components/StatusBadge.test.tsx`, then
       `mobile/src/theme.ts` and `StatusBadge.tsx`: each status shows its
       label from `STATUS_LABELS` in its own colors. `theme.ts` holds the
       screens' spacing and text colors, and the seven badges' colors as the
       hex values of the web's Tailwind colors in `client/src/lib/badges.ts`
       (Saved slate, Applied blue, Interviewing amber, Offer green, Rejected
       red, Withdrawn zinc, No response purple).
-- [ ] 6.2 `mobile/src/__tests__/index.test.tsx`, then `src/app/index.tsx`, the
+- [x] 6.2 `mobile/src/__tests__/index.test.tsx`, then `src/app/index.tsx`, the
       list. The sync bar on top, then one row per active application in the
       default order, with company, role and badge; a tap opens
       `/applications/<id>`. Pulling down calls `syncNow()` and shows the
@@ -2967,7 +2969,7 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       applications…"; after it, with no rows, "No applications yet.". Stage
       M1's block ("Signed in as", "Sign out", "Runtime check") is the list's
       footer, and the screen marks itself interactive once the list is read.
-- [ ] 6.3 `mobile/src/__tests__/detail.test.tsx`, then
+- [x] 6.3 `mobile/src/__tests__/detail.test.tsx`, then
       `src/app/applications/[id]/index.tsx`, the read-only detail. The sync
       bar; company and role; the fields in the web's order, each "Not set"
       when empty: Status with its badge, Applied date (`displayDay`), Job URL
@@ -2979,7 +2981,7 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       "Application not found.". Last, run `pnpm mobile:start` until Metro is
       ready and stop it, so Expo Router writes the new route into
       `.expo/types` (no phone needed).
-- [ ] 6.4 `mobile/src/__tests__/layout.test.tsx`, then `src/app/_layout.tsx`.
+- [x] 6.4 `mobile/src/__tests__/layout.test.tsx`, then `src/app/_layout.tsx`.
       Since 5.1, the test runs on the Node adapter in place of
       `src/db/expoSqlite`. `SyncProvider` goes inside `AuthProvider`, so the
       providers are, outside in: `ObserveRoot`, the database provider,
@@ -2987,7 +2989,7 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       `SyncProvider`. The route `applications/[id]/index`, titled
       "Application", joins `index` behind the signed-in guard. Signed out, the
       detail route leads to the sign-in screen; the existing cases still pass.
-- [ ] 6.5 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 6.5 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: list and detail screens.
 - [ ] 6.6 Push `dev` and check that CI passes.
 
