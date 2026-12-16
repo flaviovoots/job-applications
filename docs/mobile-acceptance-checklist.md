@@ -24,6 +24,10 @@ one before leaves the app.
 | M1.3 | M1 | Sign in with the second account, then tap "Sign out". | "Signed in as" and the second account's email, then the sign-in screen. | yes |
 | M1.4 | M1 | Sign in with the second account. In Render, redeploy, and wait until `/healthz` answers `"db":"up"`. Close "Jobs" (swipe it out of the recent apps) and open it again. | Still "Signed in as" and the second account's email, with no account sheet. | yes |
 | M1.5 | M1 | On desktop, sign in to the web app with the second account, add an application with company and role only, with a company that says "Test", then sign out. | The header shows the email, the list shows the application, then the sign-in page shows. | — |
+| M2.1 | M2 | On desktop, sign in to the web app with the second account, check that it holds at least two applications, one of them with a note and a status change, and close the tab. On the phone, signed in to "Jobs" with the second account, pull down on the list so it shows them, then close "Jobs" (swipe it out of the recent apps). Wait 20 minutes with no request to the server, `/healthz` included: Render's free service sleeps after 15. Open "Jobs". | The list shows at once. Under the header, "Syncing…", "Waking server…" after about 5 seconds, then "All changes synced · just now". | yes |
+| M2.2 | M2 | Turn on airplane mode, and check that Wi-Fi is off too. Close "Jobs" and open it again, then open the application with the note. Then turn airplane mode off. | The list, then the detail page with every field, the timeline and the note, under "Offline · synced …". With the network back, "All changes synced · just now" within seconds. | yes |
+| M2.3 | M2 | On desktop, open the web app, signed in with the second account, and change that application's location. On the phone, go back to the list, pull down, and open the application. | The detail page shows the new location. | yes |
+| M2.4 | M2 | On desktop, move another of the second account's applications to Trash and delete it forever. On the phone, go back to the list and pull down. | Its row is gone, and the other applications are still there. | yes |
 
 ## Run log
 

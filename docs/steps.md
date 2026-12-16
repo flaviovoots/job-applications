@@ -2990,15 +2990,15 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       "Application", joins `index` behind the signed-in guard. Signed out, the
       detail route leads to the sign-in screen; the existing cases still pass.
 - [x] 6.5 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: list and detail screens.
-- [ ] 6.6 Push `dev` and check that CI passes.
+- [x] Commit point: list and detail screens.
+- [x] 6.6 Push `dev` and check that CI passes.
 
 ### On the phone
 
-- [ ] 7.1 When 3.3's build has finished, install it from its page over the
+- [x] 7.1 When 3.3's build has finished, install it from its page over the
       old "Jobs (dev)" (same package and signing key, so it updates in
       place).
-- [ ] 7.2 With the phone on the Wi-Fi of the router the computer is plugged
+- [x] 7.2 With the phone on the Wi-Fi of the router the computer is plugged
       into, run `pnpm dev:server` and `pnpm mobile:start`. Open "Jobs (dev)"
       and sign in with the author's account (`jobs_dev`). The bar shows
       "Syncing…", then "All changes synced · just now", and the list holds
@@ -3007,12 +3007,12 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       and notes match the web's detail page, dates and times included. From
       the list's footer, open "Runtime check": every check says "Pass", the
       two date checks included.
-- [ ] 7.3 Stop `pnpm dev:server` (airplane mode would also cut the phone off
+- [x] 7.3 Stop `pnpm dev:server` (airplane mode would also cut the phone off
       from Metro). Close "Jobs (dev)" (swipe it out of the recent apps) and
       open it again: the list and that detail page show at once, and the bar
       says "Offline · synced N min ago". Start `pnpm dev:server` again and
       pull down on the list: "All changes synced · just now".
-- [ ] 7.4 In the web app on `localhost`, change an application's location,
+- [x] 7.4 In the web app on `localhost`, change an application's location,
       then pull down on the phone's list: its detail page shows the new
       location. Add an application on the web, pull down (it shows), then
       move it to Trash and delete it forever on the web, and pull down again:
@@ -3021,7 +3021,7 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
 
 ### Docs and checklist
 
-- [ ] 8.1 In `docs/mobile-acceptance-checklist.md`, add M2.1 to M2.4 from the
+- [x] 8.1 In `docs/mobile-acceptance-checklist.md`, add M2.1 to M2.4 from the
       design's Stage M2 lines, each starting where the line before leaves the
       app, so they run in order. M2.1 starts with "Jobs" signed in with the
       second account, which holds at least two applications, one with a note
@@ -3037,13 +3037,13 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       and opens it (the new location). M2.4 moves another of its
       applications to Trash on desktop and deletes it forever, then pulls
       down on the phone's list (its row is gone).
-- [ ] 8.2 Type the README's mobile additions: the app keeps a copy of the
+- [x] 8.2 Type the README's mobile additions: the app keeps a copy of the
       signed-in user's applications in SQLite (`jobs.db`), which
       `POST /api/sync` fills and refreshes at start, back in the foreground,
       when the network returns, on pull to refresh and every 5 minutes;
       sign-out erases it; and clearing the app's storage in Android's
       settings resets it, after which the next sign-in fills it again.
-- [ ] 8.3 Run `pnpm check`.
+- [x] 8.3 Run `pnpm check`.
 - [ ] Commit point: README and mobile checklist.
 - [ ] 8.4 Push `dev` and check that CI passes.
 

@@ -106,6 +106,22 @@ profile ever changes, that client needs the new SHA-1, or sign-in fails in
 that build. A new or changed client can take from minutes to a few hours to
 start working.
 
+### Local data
+
+The app keeps a copy of the signed-in user's applications on the phone, in a
+SQLite database (`jobs.db`), so the list and the detail pages show offline
+too. `POST /api/sync` fills and refreshes it:
+
+- when the app starts or comes back to the foreground
+- when the network returns
+- on pull to refresh
+- every 5 minutes while the app is open
+
+Signing out erases the copy, and so does signing in with another account. To
+reset it by hand, clear the app's storage in Android's settings (Storage &
+cache → Clear storage). That also signs the app out, and the next sign-in
+fills the copy again.
+
 ### Development build
 
 The development build, "Jobs (dev)" (`com.voots.jobs.dev`), loads the
@@ -140,7 +156,8 @@ newest release the compiler can read, as `googleid` 1.2.0 is.
    there, so the account must be on `.env`'s allowlist.
 4. From the root, run `pnpm mobile:start`. With `APP_VARIANT` unset, it runs
    the development variant. The first time, Windows asks about Node: allow
-   private networks only.
+   private networks only. If port 8081 is taken (by Docker, for example), run
+   `pnpm mobile:start --port 8082` instead.
 5. Open "Jobs (dev)" and choose the computer's server, or scan the QR code in
    the terminal.
 
