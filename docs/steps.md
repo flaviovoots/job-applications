@@ -3098,5 +3098,474 @@ and rollback" in the design).
       versions, the vendor facts checked (`node:sqlite` under Jest at 4.1,
       `expo-sqlite`'s exclusive transactions at 4.3, Hermes's date formats
       at 7.2) and the run (9.4, 10.1, 10.2). Tick the steps.
-- [ ] Commit point: Mobile Stage M2 results (stays on `dev` until Stage M3's
+- [x] Commit point: Mobile Stage M2 results (stays on `dev` until Stage M3's
+      merge).
+
+## Mobile Stage M3: operation queue
+
+Goal: the Android app adds and edits applications, changes their status and
+moves them to Trash, online or not; each change shows at once, waits in a
+queue in the phone's database, and reaches the server through
+`POST /api/sync`, which merges it field by field; a field changed on both
+sides shows a notice with the other value, and a change the server refuses
+goes to "Sync problems" with the text that was typed; signing out, or signing
+in with another account, asks first when changes are waiting; the server part
+runs on `https://jobs.<domain>` with CI passing, and the web lines it touches
+pass on desktop; then, on production with the second account, M3.1 to M3.6
+pass in the preview APK on the author's phone, installed over Stage M2's.
+Target: 2027-01-17.
+
+Decided during the stage (recorded in the decision log at 10.4):
+the date picker is `@react-native-community/datetimepicker` 9.2.1, the version
+Expo pins for SDK 58: it opens Android's own dialog, which has a "Clear"
+button, and it is native, so the development build comes first (1.2, 1.4);
+`@expo/ui`'s picker is native too and brings a whole component library, and a
+typed date with no package isn't the picker the design asks for; status and
+work mode are rows of choices made from React Native's own parts, so they need
+no package (6.1); the app draws under the system bars, where Android may no
+longer shrink the window for the keyboard, so a check in Stage M2's
+development build comes before the new one, and
+`react-native-keyboard-controller` joins it only if React Native's
+`KeyboardAvoidingView` leaves a field hidden (1.1); Android's backup is turned
+off (`android.allowBackup`), since a database restored from it would bring
+back a queue already sent, under a new device id that the server has no
+sequence number for (1.2); the checks of `normalizeInput` move to
+`shared/input.ts`, and the phone adds the length, URL and option checks the
+Mongoose schema makes, so it refuses a bad field with the same messages before
+queueing it, while the web routes answer exactly as before (2.2, 2.3);
+`FIELD_LABELS` joins `shared/fields.ts` for the phone's form, notices and Sync
+problems (2.2); an operation the server doesn't know is `rejected`, not a 400,
+since a 400 would block the queue behind it for good, and only a broken list
+of operations gets the 400 (3.1, 3.5); the device document also keeps the
+results of refused operations until the phone's next request shows it has them:
+in the design, an answer lost on the way would come back as `duplicate`, and
+the refused text would vanish without reaching Sync problems (3.5); syncs of
+one phone run one at a time on the server, since a request the phone gave up
+on can still arrive with its retry when Render wakes, and the two would record
+conflicts with each other (3.5); a status change is stamped just after the
+newest entry the phone shows when its clock is behind that entry, so the
+change the user just made always shows (4.5); `sync_problems` gains an
+`application` column (company and role), since the phone has dropped the copy
+by the time the screen shows it (4.1); the results are handled before
+`dropMissing` runs, not after as the design lists it, so an application
+deleted forever elsewhere goes in the same sync as its refused edit (5.1);
+the sync bar counts operations, so a new application set to Applied is "3
+changes waiting" (the application, its status and its applied date), not the 2
+of CUJ M2 and the design's M3.1 (5.4, 8.1); "Sync problems (1)" sits at the
+bar's right end beside the count, so neither hides the other (5.4); signing
+out, or in with another account, asks when changes wait or Sync problems holds
+any, and not for the copies alone, which the server has too (5.5); the first
+sync after a change comes 2 seconds later, and only while the app is in the
+foreground, so a change made just before leaving the app goes out when it
+opens again (5.2); Move to Trash asks nothing, as on the web, and until Stage
+M5 a restore is done there (6.4); suggestions for company, role and location
+wait for Stage M6, as in the design (6.2); the checklist gains M3.6 for CUJ
+M7, with the phone's access ended by deleting its device document in Atlas,
+which needs no deploy (8.1); the deploy runs the web lines that go through
+the moved checks (S3.1, S3.2, S4a.2, S4a.3, S4a.4, S4a.7) on desktop with the
+second account, and their applications serve the phone's run (9.4).
+
+### Start
+
+- [x] 0.1 Write these steps.
+- [ ] Commit point: Mobile Stage M3 steps (brings Stage M2's last tick).
+
+### Native parts
+
+The development build (1.4) carries this stage's native module, so it comes
+first, and its queue runs while sections 2 to 6 are written. Until it's
+installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
+
+- [ ] 1.1 Keyboard check, in Stage M2's development build; nothing of it is
+      committed. With `pnpm mobile:start` running, turn `runtime-check.tsx`
+      into eleven `TextInput`s in a `ScrollView`, the last two multiline, and
+      open it on the phone. Tap the last one and type ten lines: is the line
+      being typed above the keyboard, and can the page scroll to its end?
+      Check it without a wrapper, then inside a `KeyboardAvoidingView` with
+      `behavior="padding"`. If neither works,
+      `react-native-keyboard-controller` (1.22.7, Expo's version for SDK 58)
+      joins 1.2's install. Then run
+      `git restore mobile/src/app/runtime-check.tsx`, and note the result
+      for 6.2 and 10.4.
+- [ ] 1.2 `mobile/app.config.test.ts`, then `app.config.ts`:
+      `android.allowBackup` is false in both variants. The `expo-secure-store`
+      plugin's option stays: its rules also cover a transfer from phone to
+      phone, which Android 12 and later allow even with backup off. Then, in
+      `mobile/`, run
+      `pnpm expo install @react-native-community/datetimepicker`. Its config
+      plugin only changes the dialog's colors, so it stays out of
+      `app.config.ts`. Run `pnpm expo install --check` and
+      `pnpm dlx expo-doctor`, and note the versions for 10.4.
+- [ ] 1.3 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
+      `pnpm mobile:test`.
+- [ ] Commit point: date picker and no Android backup.
+- [ ] 1.4 Push `dev` and check that CI passes. In `mobile/`, run
+      `eas build --profile development --platform android` (December's
+      eighth build), and note its id for 10.4. If it fails, its Gradle log
+      names the cause.
+
+### Operations and field checks in shared/
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 2.1 `shared/sync.test.ts`, then `shared/sync.ts`. `Op` has `v: 1`,
+      `seq`, `appId`, `occurredAt` and one of five types: `create`
+      (`fields`, an `ApplicationInput`), `set` (`field`, any writable field
+      but `status`, with `from` and `to`, each text or null), `status`
+      (`to`), `trash`, and `dismissConflict` (`conflictId`). `SyncRequest.ops`
+      becomes `Op[]`. `applyOp(app, op)` gives the application the phone
+      shows after the operation, and never changes the one it's given:
+      `create` on null makes one with that id, a one-entry history, empty
+      notes and conflicts, and `createdAt` from `occurredAt`; on an existing
+      one it changes nothing; `set` writes the field; `status` puts an entry
+      in time order, after any with the same time, unless the entry just
+      before or after it has that status, and the current status is the
+      newest entry's; `trash` sets `deletedAt` unless it's set;
+      `dismissConflict` drops that conflict. Any type but `create` on null
+      gives null. Every operation applied twice gives the same as once.
+- [ ] 2.2 `shared/dates.test.ts` and `shared/input.test.ts`, then `dates.ts`,
+      `input.ts` and `fields.ts`. `parseDay` and `formatDay` move from
+      `server/src/lib/dates.ts` to `shared/dates.ts` with their tests
+      (`server/test/dates.test.ts`), and the server's files import them from
+      there. `normalizeFields(values, { partial, now })` takes over
+      `normalizeInput`'s loop and gives `{ values, errors }`, with the
+      applied date as text. `checkFields`, for the phone, also checks what
+      the schema does: each text's length from `LIMITS`, the URL's start, and
+      the status and work mode options. `normalizeInput` wraps
+      `normalizeFields`: it throws the 400 and turns the applied date into a
+      `Date`. `server/test/input.test.ts` passes unchanged. `FIELD_LABELS`
+      names the eleven fields as the web's form does.
+- [ ] 2.3 `server/test/applications.test.ts`: a table of one bad value per
+      rule (an empty company, 151 characters, a URL without `http`, an
+      unknown status and work mode, a bad and a future date, a text over its
+      limit in each field that has one) gives the same `fields` from
+      `POST /api/applications` as from `checkFields`, so the phone's copy of
+      the schema's rules can't drift.
+- [ ] 2.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: operation types and shared field checks.
+
+### Server
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 3.1 `server/test/apply.test.ts`, then `server/src/sync/apply.ts` and
+      `repo.ts`, still the only module that calls the model.
+      `runOp(userId, op, now)` gives an `OpResult` without its `seq`. First
+      `create`: the fields go through `normalizeInput` and the schema;
+      `_id` is `appId`, and `createdAt` and the first history entry have the
+      operation's time, or `now` if that is earlier. A bad field gives
+      `rejected` with "Check the fields" and `fields`, as a 400 does; an id
+      this user already holds `duplicate`, and another user's `rejected`. An
+      unknown type, another `v`, a missing payload, an `occurredAt` that is
+      no time, or an `appId` for `create` that isn't 24 lowercase hex digits
+      gives `rejected` with "Unsupported change".
+- [ ] 3.2 `apply.test.ts`, then `set`. The stored value is compared as the
+      API sends it (the applied date as text). Equal to `to`: `duplicate`,
+      with `updatedAt` unchanged. Equal to `from`: `applied`. Anything else:
+      `to` is stored, `{ field, kept: to, other: stored, at: now }` goes in
+      `conflicts`, and the outcome is `conflict`. `to` is checked like a
+      PATCH (`rejected` with `fields`). The update is filtered on the value
+      that was read, and reads again if it changed in between: two phones
+      setting one field at once from the same `from` end with one value
+      stored and the other in `conflicts`. It works on a trashed application
+      too; a missing or malformed id gives `notFound`.
+- [ ] 3.3 `apply.test.ts`, then `status`. The time is kept between the
+      application's `createdAt` and `now`. The entry goes in time order, and
+      the application's status is the newest entry's, so a change older than
+      the web's last one shows in the timeline only. An entry just before or
+      after with the same status: `duplicate`. An unknown status:
+      `rejected`. The update is filtered on the history's length, which only
+      grows, and reads again if it changed.
+- [ ] 3.4 `apply.test.ts`, then `trash` (`deletedAt` from the operation's
+      time, kept in the same bounds; already trashed: `duplicate`) and
+      `dismissConflict` (the entry goes; a missing one: `duplicate`). Then
+      the two tests that cover every type: with no other change, the detail
+      stored equals `applyOp` on the detail before it, `updatedAt` aside; and
+      each type run by Bob on Alice's application gives what a missing id
+      gives (`create`: `rejected`), with Alice's document unchanged.
+- [ ] Commit point: operations on the server.
+- [ ] 3.5 `server/test/sync.test.ts` and `devices.test.ts`, then `routes.ts`
+      and `devices.ts`. A request's operations run in order, then
+      `serverNow`, the applications and `ids` are read, so the answer holds
+      what they changed. Cases: one result per operation, in order; a request
+      sent again gives `duplicate` for each and changes nothing; with
+      `lastAppliedSeq` set back by hand (a crash before it was stored), each
+      type run again changes nothing; a refused operation still moves
+      `lastAppliedSeq` on, and sent again gives its first result, message
+      included, from the device document's new `refused` list, which each
+      request clears of entries below its first `seq` (all of them, when it
+      carries none); the same two operations (A to B, B to C) sent in two
+      requests at once end with C and no conflict; an unexpected error on the
+      second of two operations gives a 500, and the retry skips the first; an
+      `ops` that isn't a list, or an entry without a whole `seq` above the
+      one before it, gives 400 "Invalid sync request"; Stage M2's
+      `{ since, ops: [] }` still works. Signing in again with the same
+      account keeps `lastAppliedSeq` and `refused`, and with another starts
+      both over.
+- [ ] 3.6 Run `pnpm check`.
+- [ ] Commit point: operations in the sync endpoint.
+
+### Queue and visible state
+
+Each step: write the test, watch it fail, then make it pass, on
+`node:sqlite` as in Stage M2.
+
+- [ ] 4.1 `mobile/src/db/schema.test.ts`, then `schema.ts`. Version 2 creates
+      `outbox` and `sync_problems` as in the design's "Local database", and
+      `sync_problems` also has `application TEXT NOT NULL`. A new database
+      ends at version 2 with the four tables; one at version 1 with Stage
+      M2's rows keeps its copies and `meta`.
+- [ ] 4.2 `mobile/src/store/outbox.test.ts`, then `outbox.ts`.
+      `queueOps(db, ops)` inserts the operations in one transaction, all or
+      none, with nothing read inside it, so it waits for a sync's write
+      instead of failing with "database is locked". `listOps(db)` gives them
+      in order with their `seq`; `deleteOps(db, seqs)` and `countOps(db)`.
+      A `seq` is never used twice, even once the queue is emptied: the server
+      would skip the new operation as a duplicate. `newId()` gives 24
+      lowercase hex digits, the time then random bytes from `expo-crypto`.
+- [ ] 4.3 `mobile/src/store/problems.test.ts`, then `problems.ts`:
+      `addProblem`, `listProblems` (newest first), `dismissProblem(db, id)`
+      and `countProblems`.
+- [ ] 4.4 `mobile/src/store/visible.test.ts` and `queries.test.tsx`, then
+      `visible.ts` and `queries.ts`. `listVisible(db)` and
+      `getVisible(db, id)` replay each application's operations on its copy
+      with `applyOp`, reading copies and queue in one statement, so a sync
+      that commits meanwhile can't show a copy without its change. Cases: a
+      waiting edit to one field over a newer copy of the others; an
+      application that exists only in the queue; one waiting for Trash, gone
+      from the list and the detail. `readList` and `readDetail` read through
+      them. `useQueueCounts()` gives the changes waiting and the open
+      problems, and `refreshLocalData(queryClient)` refreshes it with the
+      list and the details.
+- [ ] 4.5 `mobile/src/store/edits.test.ts`, then `edits.ts`, which turns what
+      a screen holds into operations, or into the messages of `checkFields`.
+      A new application gives one `create`. An edit gives one operation per
+      field whose checked value differs from the one the form opened with, so
+      a space added at the end queues nothing. `from` is the value the form
+      opened with, so a web change that arrived since is recorded as a
+      conflict instead of overwritten unseen. One bad field queues nothing. A
+      `status` is stamped with the phone's time, or a millisecond after the
+      newest entry shown, if that is later. "Use <value>" gives a `set` and a
+      `dismissConflict`.
+- [ ] 4.6 `account.test.ts` and `serverCopies.test.ts`, then `account.ts` and
+      `serverCopies.ts`. Erasing also empties `outbox` and `sync_problems`,
+      and the next operation's `seq` still goes on from the last.
+      `unsentChanges(db)` gives both counts and the email they belong to.
+      `dropMissing` keeps a copy that has a queued operation.
+- [ ] 4.7 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: local queue and visible state.
+
+### Sync
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 5.1 `mobile/src/sync/engine.test.ts`, then `engine.ts`. `syncOnce`
+      sends the queued operations in order, as many as fit in 90 KB of JSON
+      counted in UTF-8 bytes, and always at least one. With the answer, in
+      the transaction that stores it: refused operations (`rejected`,
+      `notFound`) move to `sync_problems` with the application's company and
+      role as the phone shows them, and the reason (the field messages, the
+      error, or "It was deleted forever on another device."); every
+      operation with a result leaves the queue; then the copies are saved and
+      `dropMissing` runs, so CUJ M5's application goes at once. An operation
+      queued while the request was out stays. A result for an operation no
+      longer queued is ignored. An answer without a result for each
+      operation sent stores nothing and gives `failed`. Offline, a 5xx and a
+      401 leave the queue as it was.
+- [ ] 5.2 `scheduler.test.ts`, then `scheduler.ts`: `requestSoon()` syncs 2
+      seconds after its last call. `stop()` cancels it, and a sync that
+      starts meanwhile takes its place.
+- [ ] 5.3 `SyncProvider.test.tsx`, then `SyncProvider.tsx`. A sync goes on
+      with the next batch while operations are queued, so one queued during a
+      request goes out right after it, and the screens read again after each
+      batch stored. `useSync()` also gives `syncSoon()`. `useQueueChange()`
+      (`mobile/src/sync/useQueueChange.ts`, with its test) gives the screens
+      one call: queue the operations, refresh the local queries, and ask for
+      a sync.
+- [ ] 5.4 `SyncBar.test.tsx`, then `SyncBar.tsx`. With changes waiting: "1
+      change waiting" or "3 changes waiting", ending "· offline" or "· sync
+      failed" after such a sync; "Waking server…" still comes first. With
+      problems, "Sync problems (2)" at the right end opens
+      `/sync-problems`. With neither, the bar reads as before.
+- [ ] 5.5 `session.test.ts` and `AuthProvider.test.tsx`, then `session.ts`
+      and `AuthProvider.tsx`. When another account signs in while the phone
+      holds unsent changes or problems, `signIn` asks before it saves the
+      session: on no, it sends the new token to `POST /auth/mobile/logout`,
+      gives `cancelled`, and the queue stays; on yes, the data is erased as
+      before. The same account, or a phone with nothing unsent, isn't asked.
+      The question is an `Alert` from `mobile/src/auth/confirmErase.ts`,
+      naming the counts: "2 changes are waiting and will be lost."
+- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: push sync in the app.
+
+### Screens
+
+Each step: write the test, watch it fail, then make it pass, set up as in
+Stage M2, with the date picker mocked. `tsc` refuses a link to a route that
+isn't in `.expo/types` yet, so after adding a route file, run
+`pnpm mobile:start` until Metro is ready and stop it.
+
+- [ ] 6.1 Tests, then the form's parts in `mobile/src/components/`.
+      `Choices.tsx`: a label over a wrapping row of choices, one of them
+      checked (role `radio`), for status and for work mode with "Not set".
+      `DateField.tsx`: the day (`displayDay`) or "Not set"; a tap opens
+      Android's dialog on that day or today, with "Clear" and no day after
+      today; the dialog runs in UTC (`timeZoneName`), as the stored days do,
+      so no time zone moves the day. `CharCounter.tsx`, as on the web.
+- [ ] 6.2 `mobile/src/__tests__/new.test.tsx`, then
+      `components/ApplicationForm.tsx` and `src/app/new.tsx`: the eleven
+      fields in the web's order, the counters under the two long texts, and
+      the keyboard handling 1.1 found. Choosing Applied with no date fills in
+      today. Save queues one `create` and goes back to the list, which shows
+      the row; a field message shows under its field, with the form's values
+      kept and nothing queued; if the queue can't be written, "Couldn't save
+      on this phone. Try again." and the form stays.
+- [ ] 6.3 `edit.test.tsx`, then `src/app/applications/[id]/edit.tsx`: the
+      form starts from what the phone shows, Save queues the changed fields
+      and goes back to the detail page, and with none it queues nothing. A
+      sync that changes or removes the application meanwhile leaves the open
+      form as it is.
+- [ ] Commit point: add and edit on the phone.
+- [ ] 6.4 `detail.test.tsx`, then `components/QuickStatus.tsx` and the detail
+      screen: status, applied date and "Save status", which is disabled until
+      something changes; a link to Edit; and "Move to Trash", which queues
+      `trash` and goes back to the list. A new stored status or applied date
+      resets the quick status, as on the web.
+- [ ] 6.5 `detail.test.tsx`, then `components/ConflictNotice.tsx`, one above
+      the fields per conflict: "Location was also changed elsewhere to
+      Lisbon." with "Use Lisbon" and "Dismiss"; for an empty value, "Location
+      was also cleared elsewhere." with "Clear it"; for the next step and the
+      two long texts, the other text below the notice, selectable, with "Use
+      that text". Days and work modes show as on the page. A tap queues 4.5's
+      operations, and the notice goes at once.
+- [ ] 6.6 `sync-problems.test.tsx`, then `src/app/sync-problems.tsx`: newest
+      first, each with the application, what was tried ("Change next step",
+      "Add application"), the reason, every text typed (selectable, so it can
+      be copied) and "Dismiss"; with none, "No sync problems.".
+- [ ] 6.7 `index.test.tsx` and `sign-in.test.tsx`, then both screens. "New"
+      in the list's header opens the form. "Sign out" asks first when
+      changes wait or problems are open. After a 401, the sign-in screen says
+      "Signed out. 3 changes are waiting; sign in to send them.", and nothing
+      more when none wait.
+- [ ] 6.8 `layout.test.tsx`, then `_layout.tsx`: `new`,
+      `applications/[id]/edit` and `sync-problems` behind the signed-in
+      guard, with their titles.
+- [ ] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [ ] Commit point: status, Trash, conflicts and Sync problems on the phone.
+- [ ] 6.10 Push `dev` and check that CI passes.
+
+### On the phone
+
+From 7.4 on, the phone goes offline with airplane mode: "Jobs (dev)" keeps
+running on the JavaScript it has loaded, as long as it isn't closed. 7.2 and
+7.3 close it, so they stop `pnpm dev:server` instead.
+
+- [ ] 7.1 Install 1.4's build from its page over the old "Jobs (dev)", without
+      uninstalling it: its database at version 1 must stay.
+- [ ] 7.2 Run `pnpm mobile:start`, with `pnpm dev:server` stopped. Open "Jobs
+      (dev)", signed in since Stage M2: the list and a detail page show Stage
+      M2's data under "Offline · synced …", so the upgrade to version 2 kept
+      it.
+- [ ] 7.3 Still without the server, tap New. A 151-character company gives
+      "At most 150 characters" and the bar stays as it was. Fix it, type ten
+      lines in Cover letter (the keyboard hides none of them), pick an
+      applied date, clear it, and save: the row shows, under "1 change
+      waiting · offline". Open it, choose Applied (today fills in) and tap
+      "Save status": "3 changes waiting · offline". Close the app and open
+      it: nothing is lost. Start `pnpm dev:server` and pull down: "All
+      changes synced", and the web app on `localhost` shows the same fields,
+      date and timeline.
+- [ ] 7.4 Turn on airplane mode. On the web, change that application's
+      location to Lisbon, and on the phone to Remote. Turn airplane mode off:
+      both show Remote, and the phone the notice. Tap "Use Lisbon", and after
+      the sync the web shows Lisbon. Make another conflict the same way, and
+      tap "Dismiss": the notice goes and the phone's value stays.
+- [ ] 7.5 In airplane mode again, edit its next step on the phone, and on the
+      web move it to Trash and delete it forever. Back online, its row is
+      gone and "Sync problems (1)" holds the text. Dismiss it. Then move
+      another application to Trash on the phone: the web's Trash shows it.
+- [ ] 7.6 In airplane mode, change a status, then tap "Sign out": the question
+      says 1 change is waiting (2 with a new applied date). Cancel. In Atlas,
+      delete this phone's document from `jobs_dev`'s `mobiledevices`, and
+      turn airplane mode off: the sign-in screen says the change is waiting.
+      Sign in with the same account: it reaches the web.
+- [ ] 7.7 Pull down on the list and, while it syncs, save a status change; ten
+      times, with no "Couldn't save on this phone." and every change on the
+      web after. This is the one check of two connections writing at once on
+      `expo-sqlite`.
+
+### Docs and checklist
+
+- [ ] 8.1 In `docs/mobile-acceptance-checklist.md`, add M3.1 to M3.6, each
+      starting where the line before leaves the app, with "Jobs" signed in
+      with the second account, which holds at least three applications.
+      M3.1, M3.2, M3.3 and M3.5 turn on airplane mode, make their change and
+      turn it off. M3.1 adds an application, opens it and sets it to Applied
+      (today fills in; "3 changes waiting · offline"; back online, the web
+      shows it). M3.2 changes one application's location on desktop and on
+      the phone (the phone's value on both, the notice, then "Use <value>"
+      puts the desktop's on both). M3.3 moves one to Trash (gone from the
+      list; in the web's Trash after the sync). M3.4 tries a 151-character
+      company (the message; the bar still says "All changes synced"). M3.5
+      edits the next step of one deleted forever on desktop (gone; "Sync
+      problems (1)" shows the text; Dismiss). M3.6 queues an edit in airplane
+      mode, deletes the phone's document from `jobs_prod`'s `mobiledevices`
+      and goes online (the sign-in screen with "1 change is waiting"), signs
+      in with the author's account (the question; Cancel stays signed out),
+      then with the second account (the edit reaches the web).
+- [ ] 8.2 Type the README's mobile additions: changes made on the phone wait
+      in `jobs.db` and go out with the next sync, 2 seconds after a change
+      when online; what a conflict notice and "Sync problems" mean; signing
+      out or clearing the app's storage loses changes not sent yet; and
+      Android's backup is off.
+- [ ] 8.3 Run `pnpm check`.
+- [ ] Commit point: README and mobile checklist.
+- [ ] 8.4 Push `dev` and check that CI passes.
+
+### Deploy
+
+The server part ships first, as in Stage M2. Stage M2's APK keeps working with
+it: it sends no operations.
+
+- [ ] 9.1 On `https://jobs.<domain>`, with the author's account, take an
+      export, as the design asks before a stage that changes server writes.
+- [ ] 9.2 Merge `dev` into `main` and push (this also brings Stage M2's
+      results). Check that CI passes on `main` and that `/healthz` shows
+      `main`'s SHA with `"db":"up"`. No new environment variables.
+- [ ] 9.3 In Render's environment variables, add the second account to
+      `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
+      answers `"db":"up"` with the same commit.
+- [ ] 9.4 On desktop, signed in to the web app with the second account, run
+      the web lines that go through the moved checks: S3.1, S3.2, S4a.2,
+      S4a.3, S4a.4 and S4a.7. Leave at least three applications in place for
+      the phone's run.
+- [ ] 9.5 On the phone, open Stage M2's "Jobs", sign in with the second
+      account and pull down: the list shows those applications, so the old
+      APK works with the new server, and its database holds copies for 9.6.
+- [ ] 9.6 On `main`, in `mobile/`, run
+      `eas build --profile preview --platform android` (December's ninth
+      build, or January's first). Install "Jobs" over Stage M2's, turn on
+      airplane mode and open it: the same list, still signed in, so the
+      upgrade kept the data. Turn airplane mode off.
+
+### Checklist run
+
+- [ ] 10.1 With `pnpm mobile:start` stopped, run M3.1 to M3.6 in order.
+- [ ] 10.2 On desktop, delete every application of the second account forever,
+      those in Trash too; on the phone, pull down: "No applications yet.".
+      In Render's environment variables, remove the second account from
+      `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
+      `"db":"up"`, open "Jobs": the sign-in screen, with nothing waiting. In
+      Atlas, `jobs_prod`'s `mobiledevices` holds no document with the second
+      account's email, nor one with the author's from M3.6.
+- [ ] 10.3 Add the run to the mobile checklist's run log (M3.1 to M3.6, with
+      the preview APK's build id), and 9.4's lines to the web checklist's,
+      with the browser's version and the commit.
+- [ ] 10.4 Add a decision log entry: the changes listed at the top of this
+      stage, the deploy (9.2), the build ids (1.4's and 9.6's), 1.2's
+      versions, the vendor facts checked (the keyboard at 1.1, the date
+      dialog's time zone at 7.3, two connections writing at once at 7.7), the
+      upgrade from version 1 (7.2, 9.6) and the run (9.4, 10.1, 10.2). Tick
+      the steps.
+- [ ] Commit point: Mobile Stage M3 results (stays on `dev` until Stage M4's
       merge).
