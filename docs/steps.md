@@ -3044,8 +3044,8 @@ test copies, a fresh query client, and `useAuth` and `useSync` mocked.
       sign-out erases it; and clearing the app's storage in Android's
       settings resets it, after which the next sign-in fills it again.
 - [x] 8.3 Run `pnpm check`.
-- [ ] Commit point: README and mobile checklist.
-- [ ] 8.4 Push `dev` and check that CI passes.
+- [x] Commit point: README and mobile checklist.
+- [x] 8.4 Push `dev` and check that CI passes.
 
 ### Deploy
 
@@ -3053,16 +3053,16 @@ The server part ships first: it is deployed, and the web lines it touches
 pass, before the preview APK that uses it is installed ("Data safety, rollout
 and rollback" in the design).
 
-- [ ] 9.1 On `https://jobs.<domain>`, with the author's account, take an
+- [x] 9.1 On `https://jobs.<domain>`, with the author's account, take an
       export: from this stage on, new documents are stored with
       `conflicts: []`.
-- [ ] 9.2 Merge `dev` into `main` and push (this also brings Stage M1's
+- [x] 9.2 Merge `dev` into `main` and push (this also brings Stage M1's
       results). Check that CI passes on `main` and that `/healthz` shows
       `main`'s SHA with `"db":"up"`. No new environment variables.
-- [ ] 9.3 In Render's environment variables, add the second account to
+- [x] 9.3 In Render's environment variables, add the second account to
       `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
       answers `"db":"up"` with the same commit.
-- [ ] 9.4 On desktop, signed in to the web app with the second account, run
+- [x] 9.4 On desktop, signed in to the web app with the second account, run
       the web lines the move to `shared/` touches, adding the applications
       each one names: S3.1 (the list's order), S4a.3 (the applied date rule),
       S5.3 (the Delete forever question, on a new "Test" application), and
@@ -3070,18 +3070,18 @@ and rollback" in the design).
       the application S4a.3 changed, so one application has a note and a
       status change for M2.1 and M2.2. Leave the applications in place for
       the phone's run.
-- [ ] 9.5 On `main`, in `mobile/`, run
+- [x] 9.5 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android` (December's seventh
       build, or January's first). Install "Jobs" over Stage M1's (same
       package and signing key).
 
 ### Checklist run
 
-- [ ] 10.1 With `pnpm mobile:start` stopped, open "Jobs" and sign in with the
+- [x] 10.1 With `pnpm mobile:start` stopped, open "Jobs" and sign in with the
       second account: the list shows its applications. Swipe "Jobs" out of
       the recent apps, close the web app's tab, and wait 20 minutes with
       nothing polling `/healthz`. Then run M2.1 to M2.4 in order.
-- [ ] 10.2 On desktop, move every remaining application of the second account
+- [x] 10.2 On desktop, move every remaining application of the second account
       to Trash and delete it forever, so the account holds nothing; on the
       phone, pull down on the list: "No applications yet.". Then, in
       Render's environment variables, remove the second account from
@@ -3089,11 +3089,11 @@ and rollback" in the design).
       `"db":"up"`, open "Jobs": its sync gets a 401, and the sign-in screen
       shows (CUJ M8). In Atlas, `jobs_prod`'s `mobiledevices` holds no
       document with the second account's email.
-- [ ] 10.3 Add the run to the mobile checklist's run log: a row for the
+- [x] 10.3 Add the run to the mobile checklist's run log: a row for the
       preview APK (M2.1 to M2.4, with its build id). Add 9.4's lines to the
       web checklist's run log: a desktop row with the browser's version and
       the commit.
-- [ ] 10.4 Add a decision log entry: the changes listed at the top of this
+- [x] 10.4 Add a decision log entry: the changes listed at the top of this
       stage, the deploy (9.2), the build ids (3.3's and 9.5's), 3.1's
       versions, the vendor facts checked (`node:sqlite` under Jest at 4.1,
       `expo-sqlite`'s exclusive transactions at 4.3, Hermes's date formats

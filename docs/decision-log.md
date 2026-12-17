@@ -5,6 +5,145 @@ Decisions made after the
 on, the [mobile design](designs/mobile_app_design.md), newest first. Where an
 entry differs from its design, the entry wins.
 
+## 2026-12-17: Mobile Stage M2 results and changes to the mobile design
+
+Results of Mobile Stage M2's deploy, builds and checklist run, the vendor
+facts checked during the stage, and changes to the design made during it.
+
+### Deploy and builds
+
+- An export was taken on production before the deploy, although the design
+  doesn't list Stage M2 for one: from this stage on, new documents are stored
+  with `conflicts: []`. It held no applications, as expected.
+- `main` was fast-forwarded to `e11bc99`, which brought Stage M1's results
+  and this stage's commits. CI passed on `dev` and `main`, and `/healthz`
+  showed `e11bc99` with `"db":"up"`. No environment variable was added.
+- Two EAS builds on `@flaviovoots/jobs`: the development build
+  `841d2aa2-352e-4c3c-99cf-0799ac97ea2e` from `f9c26b5` took about 30
+  minutes from queued to finished, and the preview APK
+  `6fe48340-3964-44cd-ad51-0a4415079690` from `e11bc99` about 38. December
+  has used seven of the Free plan's 15 builds.
+
+### Versions
+
+- New on the phone: `expo-sqlite` 58.0.19, `expo-network` 58.0.6 and
+  `@tanstack/react-query` 5.108.0, with `@types/node` 24.19.2 as a
+  development dependency.
+- `expo install --check` asked for Expo's patch release of 2026-12-12, taken
+  before the development build, which carries its native code: `expo` 58.1.3,
+  `expo-dev-client` 58.0.23, `expo-observe` 58.1.2 and `expo-router` 58.1.0.
+
+### Vendor facts
+
+- **`node:sqlite`:** Jest loads it with no warning on Node 24.22, so the
+  tests run the app's SQL on it, through the same `Db` interface as the
+  phone. `@types/node` is referenced only from `mobile/test/nodeSqlite.ts`,
+  so `tsconfig.json`'s `types` stays `["jest"]`.
+- **`expo-sqlite`'s exclusive transactions:** each runs on a connection of
+  its own, and the docs say other writes meanwhile abort with "database is
+  locked". Each connection sets a `busy_timeout` of 5 seconds, so they wait
+  instead. The database uses a write-ahead log, since with the default
+  journal a read in progress makes a transaction's commit fail. Even so, a
+  transaction that reads before its first write fails at once if another
+  connection wrote in between, so one that can overlap other writes (a sync,
+  and Stage M3's local changes) writes first or is tried again.
+- **`expo-sqlite`'s config plugin and agent skill:** the plugin goes in
+  without options, which change nothing in the build. The package ships an
+  agent skill, which pnpm 12 holds for approval; `pnpm-workspace.yaml` denies
+  it under `permissions`, since the repository keeps no agent files.
+- **Hermes's date formats:** `Intl.DateTimeFormat` with `dateStyle`, alone
+  and with `timeStyle`, works on the phone. The runtime check gained a check
+  of each, through `displayDay` and `formatTime`.
+- **`expo-network`:** `isConnected` can turn true before requests work, so
+  the network-back trigger waits for `isInternetReachable`. Android sends no
+  event while there is no network, so the app counts the network as
+  unreachable until the first one. M2.2 was the trigger's first run on a real
+  phone.
+
+### Acceptance checklist
+
+- The development build passed on a Pixel 9 Pro XL (Android 17) against
+  `jobs_dev`: every runtime check, `expo-sqlite`, and the offline, change and
+  deletion checks. After sign-out, the first sync of the next sign-in sent
+  `since: null`, so sign-out had erased the local copy.
+- S3.1, S4a.3, S5.3 and S6.1 to S6.4, the web lines the move to `shared/`
+  touches, passed on production on desktop with the second account before the
+  preview APK was installed. Their seven applications then served the phone's
+  run.
+- M2.1 to M2.4 passed in order in the preview APK on the same phone, with
+  `pnpm mobile:start` stopped. M2.1 starts signed in, since signing in wakes
+  the server. In M2.2, airplane mode went off about 4 minutes after the app
+  opened, between two of the sync's own retries, so the network-back trigger
+  did that sync.
+- The second account's applications were then deleted forever, and the phone's
+  list was empty after a pull. With the account off `ALLOWED_EMAILS` again,
+  "Jobs" opened on the sign-in screen (CUJ M8), and `jobs_prod`'s
+  `mobiledevices` held no document with that account's email.
+
+### Changes to the Stage M2 table
+
+- `client/src/lib/dates.ts` and its test moved to `shared/` with the four
+  listed files, since the detail screen shows days and times as the web's
+  does. `buildSummary`, which the moved tests use, moved from
+  `client/src/test/responses.ts` to `shared/testData.ts`, so nothing in
+  `shared/` imports from `client/`.
+- The move has one logic change: `sortApplications` sorts a copy with
+  `[...list].sort(…)`, since Hermes has no `toSorted` (Stage M0).
+- `Conflict` is in `shared/api.ts` beside `Note`, since `ApplicationDetail`
+  holds it, and `shared/sync.ts` imports it from there.
+- The server also changed `server/src/applications/repo.ts` (`changedSince`
+  and `allIds`) and `server/src/app.ts` (mounts `/api/sync`).
+- The screens are in `mobile/src/app/` (Stage M0). `mobile/src/theme.ts` and
+  `mobile/src/components/StatusBadge.tsx` are new, `AuthProvider.tsx` and
+  `session.ts` changed (see "Session" below), and `mobile/app.config.ts`
+  gains the `expo-sqlite` plugin.
+
+### Other changes to the mobile design
+
+- **Sync endpoint:** until Stage M3, `SyncRequest.ops` is typed `never[]`,
+  and the server answers 400 to a request carrying any operation.
+  `/api/sync` answers 403 to a request signed in by a cookie.
+- **Local schema:** version 1 holds only `server_copies` and `meta`. Stage M3
+  adds `outbox` and `sync_problems` as version 2, so the in-place upgrade
+  runs on a real phone before the Done check. `meta` holds `since`,
+  `lastSyncAt` and `email`, without the design's `deviceId`, which Stage M1
+  keeps in SecureStore.
+- **Adapter:** `transaction(fn)` hands `fn` the database to use inside it, as
+  exclusive transactions need. `mobile/src/db/expoSqlite.ts` has no Jest
+  test, since it calls native code, like the Kotlin module.
+- **Local queries:** they read SQLite, never the network, so they run offline
+  (`networkMode: "always"`) and stay fresh until a sync, or from Stage M3 a
+  local change, invalidates them (`staleTime: Infinity`).
+- **Session:** at start, a stored session opens signed in at once, without
+  `GET /api/me`, which the app no longer calls: on a sleeping server it held
+  the splash screen for up to 90 seconds, hiding the local list and "Waking
+  server…". A 401 from the sync signs out instead and keeps the local data,
+  as in CUJ M7. This replaces Stage M1's check at start.
+- **Erasing local data:** sign-out erases it, and signing in with another
+  account erases it before the first sync without asking, since nothing is
+  queued before Stage M3, which brings CUJ M7's question. Each sign-in also
+  clears TanStack Query's cache, which outlives a 401's sign-out and would
+  show the previous account's list.
+- **Late answers:** a sync whose answer comes after sign-out or an account
+  change writes nothing. Neither does one asked for before the same account
+  signed out and in again, whose answer lacks the applications unchanged
+  since the last sync.
+- **Sync bar:** with no queue yet, its other texts are "Syncing…", "Offline ·
+  synced 5 min ago" and "Sync failed · synced 5 min ago", the last two ending
+  "· not synced yet" before the first sync that worked.
+- **List and detail:** Stage M1's signed-in block ("Signed in as", "Sign
+  out", "Runtime check") is the list's footer until Stage M5's menu takes
+  Sign out, so the M0 and M1 lines read as before. Until the first sync ends,
+  the list says "Loading applications…" rather than "No applications yet.".
+  If the phone's copies can't be read, the screens say "Couldn't read the
+  applications." and "Couldn't read the application.". Pull to refresh works
+  on the detail screen too, and an id with no active copy there shows
+  "Application not found." until Stage M5 brings Trash to the phone.
+- **Offline check in development:** the development build loads its
+  JavaScript from the computer over Wi-Fi, so its offline check stops
+  `pnpm dev:server` instead of turning on airplane mode. Only M2.2 checks the
+  network-back trigger.
+
 ## 2026-12-11: Mobile Stage M1 results and changes to the mobile design
 
 Results of Mobile Stage M1's deploy, builds and checklist run, the vendor
