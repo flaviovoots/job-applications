@@ -2045,7 +2045,7 @@ Each step: write the test, watch it fail, then make it pass.
 - [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [x] Commit point: app config and EAS profiles.
 
-### Development build
+###  Development build
 
 - [x] 6.1 In `mobile/`, run `eas build --profile development --platform android`,
       and let EAS make the Android signing key. The Free plan's queue can
@@ -3168,7 +3168,7 @@ second account, and their applications serve the phone's run (9.4).
 ### Start
 
 - [x] 0.1 Write these steps.
-- [ ] Commit point: Mobile Stage M3 steps (brings Stage M2's last tick).
+- [x] Commit point: Mobile Stage M3 steps (brings Stage M2's last tick).
 
 ### Native parts
 
@@ -3176,7 +3176,7 @@ The development build (1.4) carries this stage's native module, so it comes
 first, and its queue runs while sections 2 to 6 are written. Until it's
 installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
 
-- [ ] 1.1 Keyboard check, in Stage M2's development build; nothing of it is
+- [x] 1.1 Keyboard check, in Stage M2's development build; nothing of it is
       committed. With `pnpm mobile:start` running, turn `runtime-check.tsx`
       into eleven `TextInput`s in a `ScrollView`, the last two multiline, and
       open it on the phone. Tap the last one and type ten lines: is the line
@@ -3186,8 +3186,14 @@ installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
       `react-native-keyboard-controller` (1.22.7, Expo's version for SDK 58)
       joins 1.2's install. Then run
       `git restore mobile/src/app/runtime-check.tsx`, and note the result
-      for 6.2 and 10.4.
-- [ ] 1.2 `mobile/app.config.test.ts`, then `app.config.ts`:
+      for 6.2 and 10.4 → without a wrapper the keyboard hides the last field
+      and the page can't scroll past it; a `KeyboardAvoidingView` with
+      `behavior="padding"` and `keyboardVerticalOffset` set to
+      `useHeaderHeight()` (from `expo-router/react-navigation`) around the
+      `ScrollView` keeps the typed line above the keyboard and scrolls to the
+      end, with no gap or hidden strip. No
+      `react-native-keyboard-controller`.
+- [x] 1.2 `mobile/app.config.test.ts`, then `app.config.ts`:
       `android.allowBackup` is false in both variants. The `expo-secure-store`
       plugin's option stays: its rules also cover a transfer from phone to
       phone, which Android 12 and later allow even with backup off. Then, in
@@ -3195,8 +3201,12 @@ installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
       `pnpm expo install @react-native-community/datetimepicker`. Its config
       plugin only changes the dialog's colors, so it stays out of
       `app.config.ts`. Run `pnpm expo install --check` and
-      `pnpm dlx expo-doctor`, and note the versions for 10.4.
-- [ ] 1.3 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
+      `pnpm dlx expo-doctor`, and note the versions for 10.4 →
+      datetimepicker 9.2.1; `--check` and expo-doctor 1.21.9 flagged four
+      patch versions, taken with `pnpm expo install --fix`: `expo` 58.1.4,
+      `expo-router` 58.1.1, `react-native-worklets` 0.13.3 and `jest-expo`
+      58.0.17; then "Dependencies are up to date" and 20/20 checks passed.
+- [x] 1.3 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
       `pnpm mobile:test`.
 - [ ] Commit point: date picker and no Android backup.
 - [ ] 1.4 Push `dev` and check that CI passes. In `mobile/`, run

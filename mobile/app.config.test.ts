@@ -62,14 +62,24 @@ describe("app config", () => {
     },
   );
 
-  // A SecureStore entry restored from Android's backup can't be decrypted:
-  // its key left the Android Keystore with the uninstalled app.
+  // A SecureStore entry restored on another phone can't be decrypted: its
+  // key stays in the old phone's Android Keystore. The backup is off, but
+  // Android 12 and later still copy app data in a phone-to-phone transfer.
   it.each(["preview", "development"])(
     "keeps SecureStore out of Android's backup in the %s variant",
     (variant) => {
       expect(secureStoreOptions(configFor(variant))).toEqual({
         configureAndroidBackup: true,
       });
+    },
+  );
+
+  // A database restored from the backup would bring back a queue already
+  // sent, under a new device id the server has no sequence number for.
+  it.each(["preview", "development"])(
+    "turns off Android's backup in the %s variant",
+    (variant) => {
+      expect(configFor(variant).android?.allowBackup).toBe(false);
     },
   );
 

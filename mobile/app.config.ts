@@ -63,6 +63,9 @@ export default function appConfig(): ExpoConfig {
         monochromeImage: "./assets/images/android-icon-monochrome.png",
       },
       predictiveBackGestureEnabled: false,
+      // A database restored from the backup would bring back a queue already
+      // sent, under a new device id the server has no sequence number for.
+      allowBackup: false,
     },
     plugins: [
       "expo-router",
@@ -74,7 +77,8 @@ export default function appConfig(): ExpoConfig {
           imageWidth: 76,
         },
       ],
-      // Keeps SecureStore's entries out of Android's backup (see the test).
+      // Keeps SecureStore's entries out of a phone-to-phone transfer, which
+      // Android 12 and later make even with the backup off (see the test).
       ["expo-secure-store", { configureAndroidBackup: true }],
       // Expo Observe's app metrics (consent granted, its default).
       "expo-observe",
