@@ -1,8 +1,19 @@
 import type { Express } from "express";
 import mongoose from "mongoose";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ApplicationDetail } from "../../shared/api.js";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import type { ApplicationDetail, ApplicationInput } from "../../shared/api.js";
+import { MESSAGES } from "../../shared/fields.js";
+import type { OpResult } from "../../shared/sync.js";
 import { Application } from "../src/applications/model.js";
 import { MobileDevice } from "../src/auth/devices.js";
 import {
@@ -197,7 +208,19 @@ describe("POST /api/sync, refused", () => {
     ["a since that is a number", { since: 5, ops: [] }],
     ["a since that isn't a date", { since: "yesterday", ops: [] }],
     ["ops that isn't an array", { since: null, ops: {} }],
-    ["an operation, before Stage M3", { since: null, ops: [{ seq: 1 }] }],
+    ["an operation that isn't an object", { since: null, ops: [5] }],
+    ["an operation without seq", { since: null, ops: [{ v: 1 }] }],
+    ["a seq that is text", { since: null, ops: [{ seq: "1" }] }],
+    ["a seq that isn't whole", { since: null, ops: [{ seq: 1.5 }] }],
+    ["a seq of 0", { since: null, ops: [{ seq: 0 }] }],
+    [
+      "a seq equal to the one before",
+      { since: null, ops: [{ seq: 2 }, { seq: 2 }] },
+    ],
+    [
+      "a seq below the one before",
+      { since: null, ops: [{ seq: 3 }, { seq: 2 }] },
+    ],
     ["a body that is an array", [1]],
   ])("gives 400 to %s", async (_name, body) => {
     const token = await phoneToken("alice@example.com");
@@ -206,6 +229,289 @@ describe("POST /api/sync, refused", () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Invalid sync request", requestId });
+  });
+
+  it("runs none of the operations of a request it refuses", async () => {
+    const token = await phoneToken("alice@example.com");
+
+    const res = await sync(token, {
+      since: null,
+      ops: [createOp(1), { ...createOp(1), appId: MISSING_ID }],
+    });
+
+    expect(res.status).toBe(400);
+    expect(await Application.countDocuments()).toBe(0);
+    expect(await aliceDevice()).toMatchObject({ lastAppliedSeq: 0 });
+  });
+});
+
+// Operations as the phone queues them, each made a few minutes before the
+// request: the application first, then its status, then the rest, so the
+// server keeps every time as it is.
+const APP_ID = "6750a1b2c3d4e5f6a7b8c9d0";
+const MISSING_ID = "6750a1b2c3d4e5f6a7b8c9d1";
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * MINUTE).toISOString();
+}
+
+function op(seq: number, rest: Record<string, unknown>) {
+  return { v: 1, seq, appId: APP_ID, occurredAt: minutesAgo(1), ...rest };
+}
+
+function createOp(seq: number, input: Partial<ApplicationInput> = {}) {
+  return op(seq, {
+    type: "create",
+    fields: buildInput(input),
+    occurredAt: minutesAgo(3),
+  });
+}
+
+function setOp(
+  seq: number,
+  field: string,
+  from: string | null,
+  to: string | null,
+) {
+  return op(seq, { type: "set", field, from, to });
+}
+
+function statusOp(seq: number, to: string) {
+  return op(seq, { type: "status", to, occurredAt: minutesAgo(2) });
+}
+
+function trashOp(seq: number) {
+  return op(seq, { type: "trash" });
+}
+
+function dismissOp(seq: number, conflictId: string) {
+  return op(seq, { type: "dismissConflict", conflictId });
+}
+
+function aliceDevice() {
+  return MobileDevice.findById(DEVICE_IDS["alice@example.com"]).lean();
+}
+
+// As MongoDB holds it, updatedAt included.
+function stored(id = APP_ID) {
+  return Application.collection.findOne({
+    _id: new mongoose.Types.ObjectId(id),
+  });
+}
+
+const duplicates = (...seqs: number[]) =>
+  seqs.map((seq) => ({ seq, outcome: "duplicate" }));
+
+describe("POST /api/sync with operations", () => {
+  let token: string;
+
+  beforeEach(async () => {
+    token = await phoneToken("alice@example.com");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("runs them in order, one result each, and answers with what they changed", async () => {
+    const since = new Date().toISOString();
+
+    const res = await sync(token, {
+      since,
+      ops: [
+        createOp(1),
+        setOp(2, "location", "Lisbon", "Porto"),
+        setOp(3, "role", "Designer", "Lead"),
+        statusOp(4, "interviewing"),
+        { ...setOp(5, "location", "Porto", "Berlin"), appId: MISSING_ID },
+        setOp(6, "company", "Acme", " "),
+        op(7, { type: "restore" }),
+        trashOp(8),
+      ],
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.results).toEqual([
+      { seq: 1, outcome: "applied" },
+      { seq: 2, outcome: "applied" },
+      { seq: 3, outcome: "conflict" },
+      { seq: 4, outcome: "applied" },
+      { seq: 5, outcome: "notFound" },
+      {
+        seq: 6,
+        outcome: "rejected",
+        error: MESSAGES.checkFields,
+        fields: { company: MESSAGES.required },
+      },
+      { seq: 7, outcome: "rejected", error: "Unsupported change" },
+      { seq: 8, outcome: "applied" },
+    ]);
+    expect(res.body.ids).toEqual([APP_ID]);
+    expect(res.body.applications).toEqual([
+      expect.objectContaining({
+        id: APP_ID,
+        company: "Acme",
+        location: "Porto",
+        role: "Lead",
+        status: "interviewing",
+        conflicts: [
+          expect.objectContaining({
+            field: "role",
+            kept: "Lead",
+            other: "Engineer",
+          }),
+        ],
+        deletedAt: expect.any(String),
+      }),
+    ]);
+    // serverNow is taken after the operations ran.
+    const [application] = res.body.applications as ApplicationDetail[];
+    expect(Date.parse(application.updatedAt)).toBeLessThanOrEqual(
+      Date.parse(res.body.serverNow),
+    );
+    expect(await aliceDevice()).toMatchObject({ lastAppliedSeq: 8 });
+  });
+
+  // Sent again, the location's change and its undo would apply again.
+  it("gives duplicate for each operation of a request sent again, and changes nothing", async () => {
+    const body = {
+      since: null,
+      ops: [
+        createOp(1),
+        setOp(2, "location", "Lisbon", "Porto"),
+        setOp(3, "location", "Porto", "Lisbon"),
+        statusOp(4, "interviewing"),
+      ],
+    };
+    await sync(token, body).expect(200);
+    const before = await stored();
+
+    const res = await sync(token, body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.results).toEqual(duplicates(1, 2, 3, 4));
+    expect(await stored()).toEqual(before);
+  });
+
+  // A crash after the operations ran, before lastAppliedSeq was stored.
+  it("changes nothing when each type runs again with lastAppliedSeq set back", async () => {
+    const first = [createOp(1), setOp(2, "location", "Elsewhere", "Porto")];
+    const made = await sync(token, { since: null, ops: first });
+    const [conflict] = made.body.applications[0].conflicts;
+    const second = [
+      statusOp(3, "interviewing"),
+      trashOp(4),
+      dismissOp(5, conflict.id),
+    ];
+    const rest = await sync(token, { since: null, ops: second });
+    expect(rest.body.results.map((r: OpResult) => r.outcome)).toEqual([
+      "applied",
+      "applied",
+      "applied",
+    ]);
+    const before = await stored();
+    await MobileDevice.updateOne(
+      { _id: DEVICE_IDS["alice@example.com"] },
+      { lastAppliedSeq: 0 },
+    );
+
+    const res = await sync(token, { since: null, ops: [...first, ...second] });
+
+    expect(res.body.results).toEqual(duplicates(1, 2, 3, 4, 5));
+    expect(await stored()).toEqual(before);
+    expect(await aliceDevice()).toMatchObject({ lastAppliedSeq: 5 });
+  });
+
+  it("moves lastAppliedSeq past a refused operation, which sent again gets its first result", async () => {
+    const ops = [
+      createOp(1, { company: " " }),
+      { ...trashOp(2), appId: MISSING_ID },
+    ];
+    const refused = [
+      {
+        seq: 1,
+        outcome: "rejected",
+        error: MESSAGES.checkFields,
+        fields: { company: MESSAGES.required },
+      },
+      { seq: 2, outcome: "notFound" },
+    ];
+
+    const first = await sync(token, { since: null, ops });
+    const again = await sync(token, { since: null, ops });
+
+    expect(first.body.results).toEqual(refused);
+    expect(again.body.results).toEqual(refused);
+    expect(await aliceDevice()).toMatchObject({ lastAppliedSeq: 2, refused });
+    expect(await Application.countDocuments()).toBe(0);
+  });
+
+  it("drops the refused results below a request's first seq, and all of them with no operations", async () => {
+    const ops = [1, 2].map((seq) => ({ ...trashOp(seq), appId: MISSING_ID }));
+    await sync(token, { since: null, ops }).expect(200);
+
+    const later = await sync(token, { since: null, ops: ops.slice(1) });
+
+    expect(later.body.results).toEqual([{ seq: 2, outcome: "notFound" }]);
+    expect((await aliceDevice())!.refused).toEqual([
+      { seq: 2, outcome: "notFound" },
+    ]);
+
+    await sync(token, { since: null, ops: [] }).expect(200);
+
+    expect((await aliceDevice())!.refused).toEqual([]);
+  });
+
+  // The first request's update waits. If both ran at once, the other would
+  // set Porto, then Berlin, and the first would then find Berlin where it
+  // read Lisbon and record a conflict.
+  it("ends two requests at once with the same changes (A to B, B to C) at C, with no conflict", async () => {
+    await sync(token, { since: null, ops: [createOp(1)] }).expect(200);
+    const updateOne = Application.updateOne.bind(Application);
+    vi.spyOn(Application, "updateOne").mockImplementationOnce(((
+      ...args: Parameters<typeof updateOne>
+    ) =>
+      new Promise((resolve) => setTimeout(resolve, 200)).then(() =>
+        updateOne(...args),
+      )) as never);
+    const body = {
+      since: null,
+      ops: [
+        setOp(2, "location", "Lisbon", "Porto"),
+        setOp(3, "location", "Porto", "Berlin"),
+      ],
+    };
+
+    const responses = await Promise.all([sync(token, body), sync(token, body)]);
+
+    expect(responses.map((r) => r.status)).toEqual([200, 200]);
+    const doc = await Application.findById(APP_ID);
+    expect(doc?.location).toBe("Berlin");
+    expect(doc?.conflicts).toHaveLength(0);
+  });
+
+  it("gives 500 for an unexpected error on the second operation, and the retry skips the first", async () => {
+    vi.spyOn(Application, "updateOne").mockRejectedValueOnce(
+      new Error("Connection lost"),
+    );
+    const body = {
+      since: null,
+      ops: [createOp(1), setOp(2, "location", "Lisbon", "Porto")],
+    };
+
+    const failed = await sync(token, body);
+
+    expect(failed.status).toBe(500);
+    expect(failed.body).toEqual({ error: "Something went wrong", requestId });
+    expect(await aliceDevice()).toMatchObject({ lastAppliedSeq: 1 });
+
+    const retry = await sync(token, body);
+
+    expect(retry.body.results).toEqual([
+      { seq: 1, outcome: "duplicate" },
+      { seq: 2, outcome: "applied" },
+    ]);
+    expect((await Application.findById(APP_ID))?.location).toBe("Porto");
   });
 });
 

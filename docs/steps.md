@@ -3260,7 +3260,7 @@ Each step: write the test, watch it fail, then make it pass.
       `http`: Mongoose gives the length message, as `checkFields` does; with
       the URL check moved first, that row fails.
 - [x] 2.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: operation types and shared field checks.
+- [x] Commit point: operation types and shared field checks.
 
 ### Server
 
@@ -3317,8 +3317,8 @@ Each step: write the test, watch it fail, then make it pass.
       `updatedAt` would make any update count as a change; a malformed
       conflict id is `duplicate`, and one with no `conflictId` "Unsupported
       change".
-- [ ] Commit point: operations on the server.
-- [ ] 3.5 `server/test/sync.test.ts` and `devices.test.ts`, then `routes.ts`
+- [x] Commit point: operations on the server.
+- [x] 3.5 `server/test/sync.test.ts` and `devices.test.ts`, then `routes.ts`
       and `devices.ts`. A request's operations run in order, then
       `serverNow`, the applications and `ids` are read, so the answer holds
       what they changed. Cases: one result per operation, in order; a request
@@ -3335,8 +3335,20 @@ Each step: write the test, watch it fail, then make it pass.
       one before it, gives 400 "Invalid sync request"; Stage M2's
       `{ since, ops: [] }` still works. Signing in again with the same
       account keeps `lastAppliedSeq` and `refused`, and with another starts
-      both over.
-- [ ] 3.6 Run `pnpm check`.
+      both over → `refused` holds `rejected` and `notFound` results, the two
+      the phone moves to Sync problems; the first `seq` must be 1 or more,
+      so a `seq` of 0 gets the 400 too, and a refused request runs none of
+      its operations; `lastAppliedSeq` and a refused result go in one update
+      after each operation; one phone's syncs wait on each other in the
+      server's memory, which holds while Render runs one instance (a
+      `ponytail:` comment names the upgrade: a lock in the device
+      document); the two-requests test holds back the first
+      `Application.updateOne` for 200 ms, and without the wait it fails with
+      a conflict; the sign-in cases join the two `lastAppliedSeq` tests in
+      `mobileAuth.test.ts`, and `devices.test.ts` checks the empty default,
+      including for a document stored before `refused` existed; a device
+      deleted during the request (signed out) gives 401.
+- [x] 3.6 Run `pnpm check`.
 - [ ] Commit point: operations in the sync endpoint.
 
 ### Queue and visible state

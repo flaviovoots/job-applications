@@ -55,13 +55,40 @@ describe("MobileDevice", () => {
     expect(stored?._id).toBe(id);
   });
 
-  it("starts lastAppliedSeq at 0 and sets createdAt", async () => {
+  it("starts lastAppliedSeq at 0 and refused empty, and sets createdAt", async () => {
     const created = await MobileDevice.create(
       device("device-1", hashToken("one")),
     );
 
     expect(created.lastAppliedSeq).toBe(0);
+    expect(created.refused).toHaveLength(0);
     expect(created.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps a refused result as the sync gave it", async () => {
+    const result = {
+      seq: 3,
+      outcome: "rejected",
+      error: "Check the fields",
+      fields: { company: "Required" },
+    };
+    await MobileDevice.create({
+      ...device("device-1", hashToken("one")),
+      refused: [result, { seq: 4, outcome: "notFound" }],
+    });
+
+    const stored = await MobileDevice.collection.findOne({});
+    expect(stored?.refused).toEqual([result, { seq: 4, outcome: "notFound" }]);
+  });
+
+  // A device signed in before refused existed has no such field.
+  it("reads a document without refused as an empty list", async () => {
+    await MobileDevice.collection.insertOne(
+      device("device-1", hashToken("one")) as never,
+    );
+
+    const found = await MobileDevice.findById("device-1");
+    expect(found?.refused).toHaveLength(0);
   });
 
   it("has a unique index on tokenHash", async () => {

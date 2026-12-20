@@ -28,6 +28,19 @@ const mobileDeviceSchema = new mongoose.Schema(
     deviceName: { type: String, required: true },
     tokenHash: { type: String, required: true },
     lastAppliedSeq: { type: Number, default: 0 },
+    // Results of operations refused (rejected or notFound) that the phone may
+    // not have yet: one sent again gets its result back, not duplicate, so
+    // its text still reaches Sync problems. A sync drops those below its
+    // first seq, which the phone no longer queues.
+    refused: [
+      {
+        _id: false,
+        seq: { type: Number, required: true },
+        outcome: { type: String, required: true },
+        error: String,
+        fields: Object,
+      },
+    ],
     lastSeenAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },
   },

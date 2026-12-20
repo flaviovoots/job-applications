@@ -192,34 +192,44 @@ describe("POST /auth/mobile/google", () => {
     expect(res.status).toBe(200);
   });
 
-  it("on the same phone and account, replaces the hash and keeps lastAppliedSeq", async () => {
+  const refused = { seq: 5, outcome: "notFound" };
+
+  it("on the same phone and account, replaces the hash and keeps lastAppliedSeq and refused", async () => {
     const first = await mobileSignIn(signInBody("alice@example.com"));
-    await MobileDevice.updateOne({ _id: deviceId }, { lastAppliedSeq: 5 });
+    await MobileDevice.updateOne(
+      { _id: deviceId },
+      { lastAppliedSeq: 5, refused: [refused] },
+    );
 
     const second = await mobileSignIn(signInBody("alice@example.com"));
 
     expect(second.status).toBe(200);
     expect(second.body.token).not.toBe(first.body.token);
     expect(await MobileDevice.countDocuments()).toBe(1);
-    expect(await MobileDevice.findById(deviceId)).toMatchObject({
+    expect(await MobileDevice.findById(deviceId).lean()).toMatchObject({
       tokenHash: hashToken(second.body.token),
       lastAppliedSeq: 5,
+      refused: [refused],
     });
   });
 
   it("on the same phone with another account, replaces the document", async () => {
     await mobileSignIn(signInBody("alice@example.com"));
-    await MobileDevice.updateOne({ _id: deviceId }, { lastAppliedSeq: 5 });
+    await MobileDevice.updateOne(
+      { _id: deviceId },
+      { lastAppliedSeq: 5, refused: [refused] },
+    );
 
     const res = await mobileSignIn(signInBody("bob@example.com"));
 
     expect(res.status).toBe(200);
     expect(await MobileDevice.countDocuments()).toBe(1);
-    expect(await MobileDevice.findById(deviceId)).toMatchObject({
+    expect(await MobileDevice.findById(deviceId).lean()).toMatchObject({
       userId: "sub-bob@example.com",
       email: "bob@example.com",
       tokenHash: hashToken(res.body.token),
       lastAppliedSeq: 0,
+      refused: [],
     });
   });
 });
