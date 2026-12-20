@@ -16,6 +16,15 @@ export class HttpError extends Error {
   }
 }
 
+// The schema's field messages, as a 400 carries them.
+export function validationFields(
+  err: mongoose.Error.ValidationError,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(err.errors).map(([path, e]) => [path, e.message]),
+  );
+}
+
 function sendError(
   req: Request,
   res: Response,
@@ -55,10 +64,7 @@ export function errorHandler(
     return;
   }
   if (err instanceof mongoose.Error.ValidationError) {
-    const fields = Object.fromEntries(
-      Object.entries(err.errors).map(([path, e]) => [path, e.message]),
-    );
-    sendError(req, res, 400, MESSAGES.checkFields, fields);
+    sendError(req, res, 400, MESSAGES.checkFields, validationFields(err));
     return;
   }
   if (err instanceof mongoose.Error.CastError) {

@@ -3209,11 +3209,12 @@ installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
 - [x] 1.3 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
       `pnpm mobile:test`.
 - [x] Commit point: date picker and no Android backup.
-- [ ] 1.4 Push `dev` and check that CI passes. In `mobile/`, run
+- [x] 1.4 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       eighth build), and note its id for 10.4. If it fails, its Gradle log
       names the cause → CI passed on `e29925a`; build
-      `b00dc1e1-0e8d-4eff-a2d8-c856a6013d6a`, from `e29925a`.
+      `b00dc1e1-0e8d-4eff-a2d8-c856a6013d6a`, from `e29925a`, finished
+      2026-12-19.
 
 ### Operations and field checks in shared/
 
@@ -3265,7 +3266,7 @@ Each step: write the test, watch it fail, then make it pass.
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 3.1 `server/test/apply.test.ts`, then `server/src/sync/apply.ts` and
+- [x] 3.1 `server/test/apply.test.ts`, then `server/src/sync/apply.ts` and
       `repo.ts`, still the only module that calls the model.
       `runOp(userId, op, now)` gives an `OpResult` without its `seq`. First
       `create`: the fields go through `normalizeInput` and the schema;
@@ -3275,8 +3276,12 @@ Each step: write the test, watch it fail, then make it pass.
       this user already holds `duplicate`, and another user's `rejected`. An
       unknown type, another `v`, a missing payload, an `occurredAt` that is
       no time, or an `appId` for `create` that isn't 24 lowercase hex digits
-      gives `rejected` with "Unsupported change".
-- [ ] 3.2 `apply.test.ts`, then `set`. The stored value is compared as the
+      gives `rejected` with "Unsupported change" → another user's id gets
+      "Unsupported change" too; `repo.create` takes the phone's id and time,
+      and `repo.holds` tells the two duplicates apart; the schema's field
+      messages come from `validationFields`, now exported by
+      `http/errors.ts` for both.
+- [x] 3.2 `apply.test.ts`, then `set`. The stored value is compared as the
       API sends it (the applied date as text). Equal to `to`: `duplicate`,
       with `updatedAt` unchanged. Equal to `from`: `applied`. Anything else:
       `to` is stored, `{ field, kept: to, other: stored, at: now }` goes in
@@ -3285,21 +3290,33 @@ Each step: write the test, watch it fail, then make it pass.
       that was read, and reads again if it changed in between: two phones
       setting one field at once from the same `from` end with one value
       stored and the other in `conflicts`. It works on a trashed application
-      too; a missing or malformed id gives `notFound`.
-- [ ] 3.3 `apply.test.ts`, then `status`. The time is kept between the
+      too; a missing or malformed id gives `notFound` → `status`, a field the
+      phone can't write, or a `from` or `to` that isn't text or null gives
+      "Unsupported change"; with the filter on the value read taken out, the
+      two-phone test fails; `repo.getHeld` and `repo.setField` are new.
+- [x] 3.3 `apply.test.ts`, then `status`. The time is kept between the
       application's `createdAt` and `now`. The entry goes in time order, and
       the application's status is the newest entry's, so a change older than
       the web's last one shows in the timeline only. An entry just before or
       after with the same status: `duplicate`. An unknown status:
       `rejected`. The update is filtered on the history's length, which only
-      grows, and reads again if it changed.
-- [ ] 3.4 `apply.test.ts`, then `trash` (`deletedAt` from the operation's
+      grows, and reads again if it changed → the place comes from
+      `statusSlot`, now exported by `shared/sync.ts` and used by `applyOp`
+      too; an unknown status gets "Check the fields" with `status` "Not a
+      valid option", from `checkFields`; with the length filter taken out,
+      the test of two changes at once fails; `repo.insertStatus` is new.
+- [x] 3.4 `apply.test.ts`, then `trash` (`deletedAt` from the operation's
       time, kept in the same bounds; already trashed: `duplicate`) and
       `dismissConflict` (the entry goes; a missing one: `duplicate`). Then
       the two tests that cover every type: with no other change, the detail
       stored equals `applyOp` on the detail before it, `updatedAt` aside; and
       each type run by Bob on Alice's application gives what a missing id
-      gives (`create`: `rejected`), with Alice's document unchanged.
+      gives (`create`: `rejected`), with Alice's document unchanged →
+      `repo.trash` takes the phone's time, and the new
+      `repo.dismissConflict` is filtered on the conflict being there, since
+      `updatedAt` would make any update count as a change; a malformed
+      conflict id is `duplicate`, and one with no `conflictId` "Unsupported
+      change".
 - [ ] Commit point: operations on the server.
 - [ ] 3.5 `server/test/sync.test.ts` and `devices.test.ts`, then `routes.ts`
       and `devices.ts`. A request's operations run in order, then

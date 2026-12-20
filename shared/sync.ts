@@ -104,19 +104,34 @@ export function applyOp(
   }
 }
 
-// The entry goes in time order, after any at the same time, unless the entry
-// just before or after it has that status. The status is the newest entry's,
-// which changes only when the new one goes last.
+// Where a status entry goes in a history kept oldest first: in time order,
+// after any entry at the same time. Null when the entry just before or after
+// that place already has the status. The server places its entries with it
+// too, so the phone shows the history the server stores.
+export function statusSlot(
+  history: readonly { status: string; changedAt: string | Date }[],
+  to: string,
+  changedAt: string | Date,
+): number | null {
+  const time = new Date(changedAt).getTime();
+  let i = history.findIndex(
+    (entry) => new Date(entry.changedAt).getTime() > time,
+  );
+  if (i === -1) i = history.length;
+  if (history[i - 1]?.status === to || history[i]?.status === to) return null;
+  return i;
+}
+
+// The status is the newest entry's, which changes only when the new one goes
+// last.
 function addStatus(
   app: SyncApplication,
   to: Status,
   changedAt: string,
 ): SyncApplication {
-  const time = Date.parse(changedAt);
   const history = app.statusHistory;
-  let i = history.findIndex((entry) => Date.parse(entry.changedAt) > time);
-  if (i === -1) i = history.length;
-  if (history[i - 1]?.status === to || history[i]?.status === to) return app;
+  const i = statusSlot(history, to, changedAt);
+  if (i === null) return app;
   return {
     ...app,
     status: i === history.length ? to : app.status,

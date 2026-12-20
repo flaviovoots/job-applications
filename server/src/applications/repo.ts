@@ -1,9 +1,9 @@
 // The only module that calls the Application model. Every function takes
 // userId first and filters with active() or trashed(), so a route sees only
-// the applications its router acts on; exportAll, changedSince and allIds,
-// which hold both, filter on userId alone.
+// the applications its router acts on; exportAll, changedSince, allIds and
+// the sync's functions, which cover both, filter on userId alone.
 import mongoose from "mongoose";
-import type { Status } from "../../../shared/fields.js";
+import type { Status, WritableField } from "../../../shared/fields.js";
 import type { NormalizedInput } from "./input.js";
 import { Application, type NoteJson } from "./model.js";
 
@@ -91,11 +91,11 @@ export async function updateActive(
 
 // Soft delete: the document keeps its fields, notes and history until
 // Delete forever (purge). A matchedCount of 0 means not found (or already in
-// Trash).
-export function trash(userId: string, id: string) {
+// Trash). A phone's trash (sync/apply.ts) brings its own time.
+export function trash(userId: string, id: string, at = new Date()) {
   return Application.updateOne(
     { ...active(userId), _id: id },
-    { $set: { deletedAt: new Date() } },
+    { $set: { deletedAt: at } },
   );
 }
 
@@ -114,11 +114,101 @@ export function purge(userId: string, id: string) {
   return Application.findOneAndDelete({ ...trashed(userId), _id: id });
 }
 
-export function create(userId: string, input: NormalizedInput) {
-  const doc = new Application({ ...input, userId });
+// A phone's create (sync/apply.ts) brings the id and the time it was made
+// with. An id already taken throws MongoDB's duplicate key error.
+export function create(
+  userId: string,
+  input: NormalizedInput,
+  phone?: { id: string; at: Date },
+) {
+  const doc = new Application({
+    ...input,
+    userId,
+    ...(phone && { _id: phone.id, createdAt: phone.at }),
+  });
   // doc.status already holds the schema default when input has none.
-  doc.statusHistory.push({ status: doc.status, changedAt: new Date() });
+  doc.statusHistory.push({
+    status: doc.status,
+    changedAt: phone?.at ?? new Date(),
+  });
   return doc.save();
+}
+
+// Whether the user holds this application, active or trashed.
+export async function holds(userId: string, id: string): Promise<boolean> {
+  return (await Application.exists({ userId, _id: id })) !== null;
+}
+
+// An application of the user's, active or trashed: the phone's operations
+// apply to both. A malformed id throws a CastError.
+export function getHeld(userId: string, id: string) {
+  return Application.findOne({ userId, _id: id });
+}
+
+export interface NewConflict {
+  field: string;
+  kept: string | null;
+  other: string | null;
+  at: Date;
+}
+
+// Sets one field only while it still holds the value that was read, so a
+// change made in between isn't replaced unseen; a conflict, when given, is
+// recorded with it. False when the value changed or the application is gone.
+export async function setField(
+  userId: string,
+  id: string,
+  field: WritableField,
+  read: string | Date | null,
+  value: string | Date | null,
+  conflict?: NewConflict,
+): Promise<boolean> {
+  const result = await Application.updateOne(
+    { userId, _id: id, [field]: read },
+    {
+      $set: { [field]: value },
+      ...(conflict && { $push: { conflicts: conflict } }),
+    },
+    { runValidators: true },
+  );
+  return result.matchedCount === 1;
+}
+
+// Filtered on the conflict being there, so dismissing it again writes
+// nothing (updatedAt included). False when the conflict or the application
+// is missing.
+export async function dismissConflict(
+  userId: string,
+  id: string,
+  conflictId: string,
+): Promise<boolean> {
+  const result = await Application.updateOne(
+    { userId, _id: id, "conflicts._id": conflictId },
+    { $pull: { conflicts: { _id: conflictId } } },
+  );
+  return result.matchedCount === 1;
+}
+
+// Puts a status entry at position only while the history still has length
+// entries (it only grows), so an entry added in between can't end up out of
+// order. status is the newest entry's. False when the history changed or the
+// application is gone.
+export async function insertStatus(
+  userId: string,
+  id: string,
+  length: number,
+  position: number,
+  entry: { status: string; changedAt: Date },
+  status: string,
+): Promise<boolean> {
+  const result = await Application.updateOne(
+    { userId, _id: id, statusHistory: { $size: length } },
+    {
+      $set: { status },
+      $push: { statusHistory: { $each: [entry], $position: position } },
+    },
+  );
+  return result.matchedCount === 1;
 }
 
 // The note as the API sends it, picked by id from the transformed document
