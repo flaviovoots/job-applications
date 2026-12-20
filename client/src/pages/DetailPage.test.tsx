@@ -224,6 +224,9 @@ describe("DetailPage", () => {
     fireEvent.click(trashButton());
 
     await screen.findByRole("heading", { level: 1, name: "Applications" });
+    // The heading can show before the list's GET goes out; the empty text
+    // shows only once that GET has answered.
+    await screen.findByText("No job applications yet. Add one to get started.");
     const [path, init] = fetchSpy.mock.calls[2];
     expect(path).toBe("/api/applications/app-1");
     expect(init?.method).toBe("DELETE");
