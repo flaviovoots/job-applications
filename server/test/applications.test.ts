@@ -11,6 +11,8 @@ import {
   it,
   vi,
 } from "vitest";
+import { LIMITS } from "../../shared/fields.js";
+import { checkFields } from "../../shared/input.js";
 import { Application } from "../src/applications/model.js";
 import {
   buildInput,
@@ -145,6 +147,41 @@ describe("POST /api/applications", () => {
       requestId,
     });
     expect(await Application.countDocuments()).toBe(0);
+  });
+});
+
+// The phone checks a field with checkFields before queueing it, so a value
+// the server refuses must get the same message there.
+describe("checkFields and POST /api/applications", () => {
+  type Row = [name: string, overrides: Record<string, string>];
+
+  const overLimit = Object.entries(LIMITS)
+    .filter(([field]) => field !== "note")
+    .map(([field, limit]): Row => {
+      const start = field === "jobUrl" ? "https://" : "";
+      const value = start + "x".repeat(limit + 1 - start.length);
+      return [`a ${field} over ${limit} characters`, { [field]: value }];
+    });
+
+  it.each<Row>([
+    ["an empty company", { company: "" }],
+    ["a URL without http", { jobUrl: "acme.example/jobs/1" }],
+    ["an unknown status", { status: "done" }],
+    ["an unknown work mode", { workMode: "office" }],
+    ["a bad date", { appliedDate: "2026-02-30" }],
+    ["a future date", { appliedDate: "2999-01-01" }],
+    ...overLimit,
+    ["a long URL without http", { jobUrl: "x".repeat(LIMITS.jobUrl + 1) }],
+  ])("give the same fields for %s", async (_name, overrides) => {
+    const agent = await signedInAgent();
+    const body = { ...buildInput(), ...overrides };
+
+    const res = await agent.post("/api/applications").send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.fields).toEqual(
+      checkFields(body, { partial: false, now: new Date() }).errors,
+    );
   });
 });
 

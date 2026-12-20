@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { formatDay, parseDay } from "../lib/dates.js";
+import { formatDay, parseDay } from "../../../shared/dates.js";
 import * as repo from "./repo.js";
 
 // The day in the filename: the client's local date when parseDay() accepts

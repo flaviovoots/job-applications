@@ -74,6 +74,21 @@ export const WRITABLE_FIELDS = [
 
 export type WritableField = (typeof WRITABLE_FIELDS)[number];
 
+// The fields' names, as the web app's form shows them.
+export const FIELD_LABELS: Record<WritableField, string> = {
+  company: "Company",
+  role: "Role",
+  status: "Status",
+  appliedDate: "Applied date",
+  jobUrl: "Job URL",
+  location: "Location",
+  salaryRange: "Salary range",
+  workMode: "Work mode",
+  nextStep: "Next step",
+  jobDescription: "Job description",
+  coverLetter: "Cover letter",
+};
+
 // Field messages, plus the error a 400 with fields carries.
 export const MESSAGES = {
   required: "Required",

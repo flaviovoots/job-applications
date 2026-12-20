@@ -5,7 +5,7 @@ import {
   STATUSES,
   WORK_MODES,
 } from "../../../shared/fields.js";
-import { formatDay } from "../lib/dates.js";
+import { formatDay } from "../../../shared/dates.js";
 
 // Trimmed text up to its limit; null when empty (normalizeInput does that).
 function optionalText(limit: number) {

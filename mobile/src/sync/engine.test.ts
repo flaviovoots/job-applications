@@ -1,5 +1,5 @@
 import type { SyncRequest, SyncResponse } from "../../../shared/sync.js";
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import { ApiError, NetworkError } from "../api";
 import type { Db } from "../db/adapter";

@@ -1,4 +1,4 @@
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import type { Db } from "../db/adapter";
 import { migrate } from "../db/schema";

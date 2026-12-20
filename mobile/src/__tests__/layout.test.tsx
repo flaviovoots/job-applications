@@ -11,7 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { AppState } from "react-native";
 
 import type { SyncResponse } from "../../../shared/sync.js";
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import { ApiError, apiFetch } from "../api";
 import RootLayout from "../app/_layout";

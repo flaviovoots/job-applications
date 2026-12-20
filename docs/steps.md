@@ -3208,17 +3208,18 @@ installed (7.1), "Jobs (dev)" can't open the screens that use the date picker.
       58.0.17; then "Dependencies are up to date" and 20/20 checks passed.
 - [x] 1.3 From the root, run `pnpm check`, `pnpm mobile:typecheck` and
       `pnpm mobile:test`.
-- [ ] Commit point: date picker and no Android backup.
+- [x] Commit point: date picker and no Android backup.
 - [ ] 1.4 Push `dev` and check that CI passes. In `mobile/`, run
       `eas build --profile development --platform android` (December's
       eighth build), and note its id for 10.4. If it fails, its Gradle log
-      names the cause.
+      names the cause → CI passed on `e29925a`; build
+      `b00dc1e1-0e8d-4eff-a2d8-c856a6013d6a`, from `e29925a`.
 
 ### Operations and field checks in shared/
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 2.1 `shared/sync.test.ts`, then `shared/sync.ts`. `Op` has `v: 1`,
+- [x] 2.1 `shared/sync.test.ts`, then `shared/sync.ts`. `Op` has `v: 1`,
       `seq`, `appId`, `occurredAt` and one of five types: `create`
       (`fields`, an `ApplicationInput`), `set` (`field`, any writable field
       but `status`, with `from` and `to`, each text or null), `status`
@@ -3232,8 +3233,10 @@ Each step: write the test, watch it fail, then make it pass.
       before or after it has that status, and the current status is the
       newest entry's; `trash` sets `deletedAt` unless it's set;
       `dismissConflict` drops that conflict. Any type but `create` on null
-      gives null. Every operation applied twice gives the same as once.
-- [ ] 2.2 `shared/dates.test.ts` and `shared/input.test.ts`, then `dates.ts`,
+      gives null. Every operation applied twice gives the same as once →
+      the test's `buildApplication` moved from `mobile/test/applications.ts`
+      to `shared/testData.ts`, so `shared/` imports nothing from `mobile/`.
+- [x] 2.2 `shared/dates.test.ts` and `shared/input.test.ts`, then `dates.ts`,
       `input.ts` and `fields.ts`. `parseDay` and `formatDay` move from
       `server/src/lib/dates.ts` to `shared/dates.ts` with their tests
       (`server/test/dates.test.ts`), and the server's files import them from
@@ -3244,14 +3247,18 @@ Each step: write the test, watch it fail, then make it pass.
       the status and work mode options. `normalizeInput` wraps
       `normalizeFields`: it throws the 400 and turns the applied date into a
       `Date`. `server/test/input.test.ts` passes unchanged. `FIELD_LABELS`
-      names the eleven fields as the web's form does.
-- [ ] 2.3 `server/test/applications.test.ts`: a table of one bad value per
+      names the eleven fields as the web's form does → `server/src/lib/`
+      held only `dates.ts`, so it's gone; `checkFields` checks a length
+      before the URL, which 2.3 compares with the schema.
+- [x] 2.3 `server/test/applications.test.ts`: a table of one bad value per
       rule (an empty company, 151 characters, a URL without `http`, an
       unknown status and work mode, a bad and a future date, a text over its
       limit in each field that has one) gives the same `fields` from
       `POST /api/applications` as from `checkFields`, so the phone's copy of
-      the schema's rules can't drift.
-- [ ] 2.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+      the schema's rules can't drift → 14 rows, plus a long URL without
+      `http`: Mongoose gives the length message, as `checkFields` does; with
+      the URL check moved first, that row fails.
+- [x] 2.4 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: operation types and shared field checks.
 
 ### Server

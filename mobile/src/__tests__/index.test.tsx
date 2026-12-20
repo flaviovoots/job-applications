@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from "react";
 import { Text } from "react-native";
 
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import Index from "../app/index";
 import { useAuth } from "../auth/AuthProvider";

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
 import type { SyncResponse } from "../../../shared/sync.js";
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import { ApiError, apiFetch, NetworkError } from "../api";
 import { type AuthState, useAuth } from "../auth/AuthProvider";

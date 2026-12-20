@@ -12,7 +12,7 @@ import { Linking } from "react-native";
 
 import { formatTime } from "../../../shared/dates.js";
 import type { SyncApplication } from "../../../shared/sync.js";
-import { buildApplication } from "../../test/applications";
+import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import Detail from "../app/applications/[id]/index";
 import type { Db } from "../db/adapter";
