@@ -7,6 +7,7 @@ import {
 } from "expo-router/testing-library";
 import * as Network from "expo-network";
 import { Observe } from "expo-observe";
+import { router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { AppState } from "react-native";
 
@@ -15,8 +16,10 @@ import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import { ApiError, apiFetch } from "../api";
 import RootLayout from "../app/_layout";
+import Edit from "../app/applications/[id]/edit";
 import Detail from "../app/applications/[id]/index";
 import Index from "../app/index";
+import New from "../app/new";
 import RuntimeCheck from "../app/runtime-check";
 import SignIn from "../app/sign-in";
 import {
@@ -30,6 +33,9 @@ import { getSession } from "../auth/storage";
 import { openDatabase } from "../db/expoSqlite";
 import { migrate } from "../db/schema";
 
+jest.mock("@react-native-community/datetimepicker", () => ({
+  DateTimePickerAndroid: { open: jest.fn() },
+}));
 jest.mock("../api", () => ({
   ...jest.requireActual<typeof import("../api")>("../api"),
   apiFetch: jest.fn(),
@@ -94,6 +100,8 @@ async function renderApp(
       "sign-in": SignIn,
       "runtime-check": RuntimeCheck,
       "applications/[id]/index": Detail,
+      "applications/[id]/edit": Edit,
+      new: New,
     },
     { initialUrl },
   );
@@ -162,7 +170,7 @@ it.each([
 );
 
 describe("signed out", () => {
-  it.each(["/", "/applications/app-1"])(
+  it.each(["/", "/applications/app-1", "/applications/app-1/edit", "/new"])(
     "shows the sign-in screen at %s, without syncing",
     async (url) => {
       await renderApp(SIGNED_OUT, url);
@@ -212,6 +220,23 @@ describe("signed in", () => {
 
     expect(await screen.findByText("Lisbon")).toBeOnTheScreen();
     expect(screen).toHavePathname("/applications/app-1");
+  });
+
+  it.each([
+    ["/new", "New application"],
+    ["/applications/app-1/edit", "Edit application"],
+  ] as const)("opens %s under the title %s", async (url, title) => {
+    await renderApp(SIGNED_IN);
+    await screen.findByText("Signed in as a@example.com");
+
+    await act(async () => router.push(url));
+
+    expect(screen).toHavePathname(url);
+    // The native header draws it, so it's no text on the screen.
+    const headers = screen.root?.queryAll(
+      (element) => element.type === "RNSScreenStackHeaderConfig",
+    );
+    expect(headers?.at(-1)?.props.title).toBe(title);
   });
 
   it("goes back to the sign-in screen when a sync gets a 401", async () => {

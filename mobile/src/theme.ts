@@ -12,6 +12,7 @@ export const TEXT_COLORS = {
   normal: "#111827",
   muted: "#4b5563",
   link: "#1d4ed8",
+  error: "#b91c1c",
 } as const;
 
 // White, as on the web: on the navigation's default gray, the Saved badge

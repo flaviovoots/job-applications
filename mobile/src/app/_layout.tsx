@@ -61,6 +61,11 @@ function RootStack() {
           name="applications/[id]/index"
           options={{ title: "Application" }}
         />
+        <Stack.Screen name="new" options={{ title: "New application" }} />
+        <Stack.Screen
+          name="applications/[id]/edit"
+          options={{ title: "Edit application" }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />

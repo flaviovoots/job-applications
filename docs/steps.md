@@ -3485,7 +3485,7 @@ Each step: write the test, watch it fail, then make it pass.
       is "Erase unsent changes?", with "Cancel" and "Erase", and closing it
       is a no; refused changes read "1 sync problem will be lost.".
 - [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: push sync in the app.
+- [x] Commit point: push sync in the app.
 
 ### Screens
 
@@ -3494,26 +3494,33 @@ Stage M2, with the date picker mocked. `tsc` refuses a link to a route that
 isn't in `.expo/types` yet, so after adding a route file, run
 `pnpm mobile:start` until Metro is ready and stop it.
 
-- [ ] 6.1 Tests, then the form's parts in `mobile/src/components/`.
+- [x] 6.1 Tests, then the form's parts in `mobile/src/components/`.
       `Choices.tsx`: a label over a wrapping row of choices, one of them
       checked (role `radio`), for status and for work mode with "Not set".
       `DateField.tsx`: the day (`displayDay`) or "Not set"; a tap opens
       Android's dialog on that day or today, with "Clear" and no day after
       today; the dialog runs in UTC (`timeZoneName`), as the stored days do,
-      so no time zone moves the day. `CharCounter.tsx`, as on the web.
-- [ ] 6.2 `mobile/src/__tests__/new.test.tsx`, then
+      so no time zone moves the day. `CharCounter.tsx`, as on the web →
+      `FormField.tsx` puts the label over each control and the field's
+      message under it, and `Button.tsx` and `ErrorText.tsx` serve every
+      screen.
+- [x] 6.2 `mobile/src/__tests__/new.test.tsx`, then
       `components/ApplicationForm.tsx` and `src/app/new.tsx`: the eleven
       fields in the web's order, the counters under the two long texts, and
       the keyboard handling 1.1 found. Choosing Applied with no date fills in
       today. Save queues one `create` and goes back to the list, which shows
       the row; a field message shows under its field, with the form's values
       kept and nothing queued; if the queue can't be written, "Couldn't save
-      on this phone. Try again." and the form stays.
-- [ ] 6.3 `edit.test.tsx`, then `src/app/applications/[id]/edit.tsx`: the
+      on this phone. Try again." and the form stays → "Check the fields" also
+      shows beside Save, since a message above can be off the screen;
+      `sync/useSave.ts` gives every button that queues a change its disabled
+      state and that message.
+- [x] 6.3 `edit.test.tsx`, then `src/app/applications/[id]/edit.tsx`: the
       form starts from what the phone shows, Save queues the changed fields
       and goes back to the detail page, and with none it queues nothing. A
       sync that changes or removes the application meanwhile leaves the open
-      form as it is.
+      form as it is → Save on an application a sync removed still queues the
+      fields, so the refused text reaches Sync problems.
 - [ ] Commit point: add and edit on the phone.
 - [ ] 6.4 `detail.test.tsx`, then `components/QuickStatus.tsx` and the detail
       screen: status, applied date and "Save status", which is disabled until
