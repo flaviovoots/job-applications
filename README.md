@@ -194,6 +194,8 @@ nothing.
 | `pnpm format`           | Checks formatting with Prettier                  |
 | `pnpm format:write`     | Formats every file with Prettier                 |
 | `pnpm typecheck`        | Type-checks the client, the server and the tests |
+| `pnpm check`            | Runs lint, format, types, tests and the build    |
+| `pnpm check:all`        | Runs `check`, then the Android app's checks      |
 | `pnpm mobile:start`     | Starts Metro for the Android development build   |
 | `pnpm mobile:test`      | Runs the Android app's tests (Jest)              |
 | `pnpm mobile:typecheck` | Type-checks the Android app                      |

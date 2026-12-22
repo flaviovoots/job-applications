@@ -24,6 +24,7 @@
     "format:write": "prettier --write .",
     "typecheck": "tsc -b client && tsc -p server --noEmit && tsc -p tsconfig.test.json --noEmit",
     "check": "pnpm lint && pnpm format && pnpm typecheck && pnpm test && pnpm build",
+    "check:all": "pnpm check && pnpm mobile:typecheck && pnpm mobile:test",
     "mobile:start": "pnpm --filter mobile start",
     "mobile:test": "pnpm --filter mobile test",
     "mobile:typecheck": "pnpm --filter mobile typecheck"
