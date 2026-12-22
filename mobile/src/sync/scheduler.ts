@@ -18,6 +18,11 @@ export type Scheduler = {
   stop: () => void;
   /** Syncs now, or joins the sync that is running, and gives its result. */
   request: () => Promise<SyncResult>;
+  /**
+   * Syncs 2 seconds after its last call, unless a sync starts before then.
+   * Does nothing while stopped: the next start syncs at once.
+   */
+  requestSoon: () => void;
   /** The same object until something changes. */
   getState: () => SyncState;
   /** Calls the listener on every change; gives the function that ends it. */
@@ -27,6 +32,7 @@ export type Scheduler = {
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 
+const SOON = 2 * SECOND;
 const SYNC_EVERY = 5 * MINUTE;
 // The waits after one failed sync, two in a row, and so on; the last one
 // repeats.
@@ -57,6 +63,9 @@ export function createScheduler(
   let started = false;
   let failuresInARow = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Apart from `timer`, which a running sync sets again when it ends: a
+  // change made during that sync still gets its own.
+  let soonTimer: ReturnType<typeof setTimeout> | undefined;
   let current: Promise<SyncResult> | null = null;
 
   function setState(change: Partial<SyncState>): void {
@@ -72,7 +81,18 @@ export function createScheduler(
 
   function stop(): void {
     started = false;
+    clearTimers();
+  }
+
+  function clearTimers(): void {
     clearTimeout(timer);
+    clearTimeout(soonTimer);
+  }
+
+  function requestSoon(): void {
+    if (!started) return;
+    clearTimeout(soonTimer);
+    soonTimer = setTimeout(request, SOON);
   }
 
   function request(): Promise<SyncResult> {
@@ -81,7 +101,7 @@ export function createScheduler(
   }
 
   async function sync(): Promise<SyncResult> {
-    clearTimeout(timer);
+    clearTimers();
     setState({ running: true });
     const result = await run(() => setState({ slow: true }));
     current = null;
@@ -108,6 +128,7 @@ export function createScheduler(
     start,
     stop,
     request,
+    requestSoon,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

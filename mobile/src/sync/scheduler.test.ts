@@ -153,6 +153,78 @@ describe("request", () => {
   });
 });
 
+describe("requestSoon", () => {
+  // Several changes made in a row go out together.
+  it("syncs 2 seconds after its last call", async () => {
+    run.mockResolvedValue("synced");
+    const scheduler = createScheduler(run, null);
+    scheduler.start();
+    await advance(MINUTE);
+
+    scheduler.requestSoon();
+    await advance(1 * SECOND);
+    scheduler.requestSoon();
+    await expectNextSyncAfter(2 * SECOND);
+
+    await expectNextSyncAfter(5 * MINUTE);
+  });
+
+  it("gives way to a sync that starts meanwhile", async () => {
+    run.mockResolvedValue("synced");
+    const scheduler = createScheduler(run, null);
+    scheduler.start();
+    await advance(MINUTE);
+
+    scheduler.requestSoon();
+    await advance(1 * SECOND);
+    await scheduler.request();
+
+    await expectNextSyncAfter(5 * MINUTE);
+  });
+
+  // The change may have missed the running sync, and the next one can be 15
+  // minutes away.
+  it.each<SyncResult>(["synced", "offline"])(
+    "still syncs when a sync already running ends %s first",
+    async (result) => {
+      const end = holdRun();
+      run.mockResolvedValue("synced");
+      const scheduler = createScheduler(run, null);
+      scheduler.start();
+
+      scheduler.requestSoon();
+      await advance(1 * SECOND);
+      await end(result);
+
+      await expectNextSyncAfter(1 * SECOND);
+    },
+  );
+
+  it("is cancelled by stop", async () => {
+    run.mockResolvedValue("synced");
+    const scheduler = createScheduler(run, null);
+    scheduler.start();
+    await advance(MINUTE);
+
+    scheduler.requestSoon();
+    scheduler.stop();
+    await advance(HOUR);
+
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // A change saved as the app leaves the foreground goes out when it's back.
+  it("does nothing while stopped", async () => {
+    run.mockResolvedValue("synced");
+    const scheduler = createScheduler(run, null);
+
+    scheduler.requestSoon();
+    await advance(HOUR);
+
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe("stop", () => {
   it.each<SyncResult>(["synced", "offline"])(
     "cancels the sync that waits after %s",

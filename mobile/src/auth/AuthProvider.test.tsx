@@ -10,9 +10,12 @@ import { openDatabase } from "../db/expoSqlite";
 import { migrate } from "../db/schema";
 import { claimLocalData } from "../store/account";
 import { getMeta } from "../store/meta";
+import { countOps, type NewOp, queueOps } from "../store/outbox";
+import { addProblem, countProblems } from "../store/problems";
 import { makeQueryClient } from "../store/queries";
 import { listCopies, saveCopies } from "../store/serverCopies";
 import { AuthProvider, useAuth } from "./AuthProvider";
+import { confirmErase } from "./confirmErase";
 import {
   checkSession,
   expireSession,
@@ -30,11 +33,12 @@ jest.mock("./session", () => ({
   signIn: jest.fn(),
   signOut: jest.fn(),
 }));
+jest.mock("./confirmErase");
 // A factory, since the real file loads expo-sqlite's native module.
 jest.mock("../db/expoSqlite", () => ({ openDatabase: jest.fn() }));
 
-const SIGNED_IN: Session = { kind: "signedIn", email: "a@example.com" };
-const OTHER_SIGNED_IN: Session = { kind: "signedIn", email: "b@example.com" };
+const SIGNED_IN = { kind: "signedIn", email: "a@example.com" } as const;
+const OTHER_SIGNED_IN = { kind: "signedIn", email: "b@example.com" } as const;
 const SIGNED_OUT: Session = { kind: "signedOut" };
 
 let db: Db;
@@ -65,6 +69,36 @@ async function renderSettled(session: Session) {
 async function saveSyncedData(email: string): Promise<void> {
   await claimLocalData(db, email);
   await saveCopies(db, [buildApplication({ id: "app-1" })]);
+}
+
+const trash: NewOp = {
+  v: 1,
+  type: "trash",
+  appId: "app-1",
+  occurredAt: "2026-12-20T09:00:00.000Z",
+};
+
+async function refuseChange(): Promise<void> {
+  await addProblem(db, {
+    op: { ...trash, seq: 1 },
+    outcome: "notFound",
+    message: "It was deleted forever on another device.",
+    application: "Acme – Engineer",
+    at: "2026-12-20T09:05:00.000Z",
+  });
+}
+
+async function unsent() {
+  return { waiting: await countOps(db), problems: await countProblems(db) };
+}
+
+// Signs in as the real one does, asking its question first.
+function answerSignIn(session: Extract<Session, { kind: "signedIn" }>): void {
+  jest
+    .mocked(signIn)
+    .mockImplementation(async (mayReplaceData) =>
+      (await mayReplaceData(session.email)) ? session : { kind: "cancelled" },
+    );
 }
 
 // What the list screen leaves in the cache.
@@ -247,6 +281,81 @@ describe("signIn", () => {
     expect(outcome).toEqual({ kind: "failed" });
     expect(result.current.state).toEqual(SIGNED_OUT);
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+// CUJ M7: the first account's sign-in expired with changes on the phone.
+describe("signIn with changes that never reached the server", () => {
+  it.each([
+    [
+      "waiting changes",
+      () => queueOps(db, [trash, trash]),
+      { waiting: 2, problems: 0 },
+    ],
+    ["only Sync problems", refuseChange, { waiting: 0, problems: 1 }],
+  ])(
+    "asks another account about %s, and erases them on a yes",
+    async (_name, leave, counts) => {
+      await saveSyncedData("a@example.com");
+      await leave();
+      const { result } = await renderSettled(SIGNED_OUT);
+      answerSignIn(OTHER_SIGNED_IN);
+      jest.mocked(confirmErase).mockResolvedValue(true);
+
+      await act(() => result.current.signIn());
+
+      expect(confirmErase).toHaveBeenCalledTimes(1);
+      expect(confirmErase).toHaveBeenCalledWith(
+        expect.objectContaining(counts),
+      );
+      expect(result.current.state).toEqual(OTHER_SIGNED_IN);
+      expect(await localData()).toEqual({ email: "b@example.com", ids: [] });
+      expect(await unsent()).toEqual({ waiting: 0, problems: 0 });
+    },
+  );
+
+  it("keeps everything for the first account on a no", async () => {
+    await saveSyncedData("a@example.com");
+    await queueOps(db, [trash]);
+    await refuseChange();
+    const { result } = await renderSettled(SIGNED_OUT);
+    answerSignIn(OTHER_SIGNED_IN);
+    jest.mocked(confirmErase).mockResolvedValue(false);
+
+    const outcome = await act(() => result.current.signIn());
+
+    expect(outcome).toEqual({ kind: "cancelled" });
+    expect(result.current.state).toEqual(SIGNED_OUT);
+    expect(await localData()).toEqual({
+      email: "a@example.com",
+      ids: ["app-1"],
+    });
+    expect(await unsent()).toEqual({ waiting: 1, problems: 1 });
+  });
+
+  it("doesn't ask the account they belong to, and keeps them", async () => {
+    await saveSyncedData("a@example.com");
+    await queueOps(db, [trash]);
+    const { result } = await renderSettled(SIGNED_OUT);
+    answerSignIn(SIGNED_IN);
+
+    await act(() => result.current.signIn());
+
+    expect(confirmErase).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual(SIGNED_IN);
+    expect(await unsent()).toEqual({ waiting: 1, problems: 0 });
+  });
+
+  // The server has the copies too.
+  it("doesn't ask another account when only copies would go", async () => {
+    await saveSyncedData("a@example.com");
+    const { result } = await renderSettled(SIGNED_OUT);
+    answerSignIn(OTHER_SIGNED_IN);
+
+    await act(() => result.current.signIn());
+
+    expect(confirmErase).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual(OTHER_SIGNED_IN);
   });
 });
 

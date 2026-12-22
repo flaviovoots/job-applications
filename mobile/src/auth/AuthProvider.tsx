@@ -10,7 +10,12 @@ import {
 } from "react";
 
 import { useDatabase } from "../db/DatabaseProvider";
-import { claimLocalData, eraseLocalData } from "../store/account";
+import {
+  claimLocalData,
+  eraseLocalData,
+  unsentChanges,
+} from "../store/account";
+import { confirmErase } from "./confirmErase";
 import * as session from "./session";
 
 /** Loading until the stored session is checked at start. */
@@ -18,7 +23,10 @@ export type AuthState = { kind: "loading" } | session.Session;
 
 export type Auth = {
   state: AuthState;
-  /** Gives the result, so the sign-in screen can show its message. */
+  /**
+   * Gives the result, so the sign-in screen can show its message. It asks
+   * before another account erases unsent changes; a no gives `cancelled`.
+   */
   signIn: () => Promise<session.SignInResult>;
   /** Also erases the local data. */
   signOut: () => Promise<void>;
@@ -62,8 +70,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void openSession();
   }, [claim]);
 
+  // The account's own changes stay. Copies alone are erased without asking:
+  // the server has them too.
+  const mayReplaceData = useCallback(
+    async (email: string) => {
+      const unsent = await unsentChanges(db);
+      if (unsent.email === email) return true;
+      if (unsent.waiting === 0 && unsent.problems === 0) return true;
+      return confirmErase(unsent);
+    },
+    [db],
+  );
+
   const signIn = useCallback(async (): Promise<session.SignInResult> => {
-    const result = await session.signIn();
+    const result = await session.signIn(mayReplaceData);
     if (result.kind === "signedIn") {
       try {
         await claim(result.email);
@@ -74,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ kind: "signedIn", email: result.email });
     }
     return result;
-  }, [claim]);
+  }, [claim, mayReplaceData]);
 
   const signOut = useCallback(async () => {
     try {

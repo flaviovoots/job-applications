@@ -1,12 +1,16 @@
 import { act, render, screen } from "@testing-library/react-native";
+import { fireEvent, renderRouter } from "expo-router/testing-library";
+import { Text } from "react-native";
 
+import { type QueueCounts, useQueueCounts } from "../store/queries";
 import type { SyncState } from "./scheduler";
 import { SyncBar } from "./SyncBar";
 import { useSync } from "./SyncProvider";
 
-// A factory, since the real file imports the sign-in module, which throws
-// on import outside a build that has it.
+// Factories, since the real files load native modules, which throw on import
+// outside a build that has them.
 jest.mock("./SyncProvider", () => ({ useSync: jest.fn() }));
+jest.mock("../store/queries", () => ({ useQueueCounts: jest.fn() }));
 
 // Noon, so the day before is the same one in every time zone.
 const NOW = Date.parse("2026-12-15T12:00:00.000Z");
@@ -16,6 +20,7 @@ const HOUR = 60 * MINUTE;
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
+  setCounts({ waiting: 0, problems: 0 });
 });
 
 afterEach(() => {
@@ -32,7 +37,15 @@ function setSync(state: Partial<SyncState>): void {
       ...state,
     },
     syncNow: jest.fn(),
+    syncSoon: jest.fn(),
   });
+}
+
+// What the phone's database holds; undefined until it's read.
+function setCounts(counts: QueueCounts | undefined): void {
+  jest
+    .mocked(useQueueCounts)
+    .mockReturnValue({ data: counts } as ReturnType<typeof useQueueCounts>);
 }
 
 function ago(ms: number): string {
@@ -107,6 +120,73 @@ it.each([
   await render(<SyncBar />);
 
   expectText(`All changes synced · ${text}`);
+});
+
+describe("with changes waiting", () => {
+  it.each<[string, string, number, Partial<SyncState>]>([
+    ["1 change waiting", "a sync is about to send it", 1, SYNCED],
+    ["3 changes waiting", "there are more", 3, SYNCED],
+    ["3 changes waiting", "the first sync runs", 3, { running: true }],
+    [
+      "3 changes waiting · offline",
+      "the last sync was offline",
+      3,
+      { ...SYNCED, lastResult: "offline" },
+    ],
+    [
+      "3 changes waiting · sync failed",
+      "the last sync failed",
+      3,
+      { ...SYNCED, lastResult: "failed" },
+    ],
+    [
+      "Waking server…",
+      "the server is waking up to take them",
+      3,
+      { ...SYNCED, running: true, slow: true },
+    ],
+  ])("says %s when %s", async (text, _when, waiting, state) => {
+    setCounts({ waiting, problems: 0 });
+    setSync(state);
+
+    await render(<SyncBar />);
+
+    expectText(text);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("says how the last sync went until they're counted", async () => {
+    setCounts(undefined);
+    setSync(SYNCED);
+
+    await render(<SyncBar />);
+
+    expectText("All changes synced · 5 min ago");
+  });
+});
+
+describe("with Sync problems", () => {
+  it.each([
+    ["All changes synced · 5 min ago", 0],
+    ["3 changes waiting", 3],
+  ])("links to them beside %s", async (text, waiting) => {
+    setCounts({ waiting, problems: 2 });
+    setSync(SYNCED);
+    await renderRouter(
+      {
+        index: SyncBar,
+        "sync-problems": () => <Text>The problems screen</Text>,
+      },
+      { initialUrl: "/" },
+    );
+    expectText(text);
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("link", { name: "Sync problems (2)" }));
+    });
+
+    expectText("The problems screen");
+  });
 });
 
 describe("as time passes", () => {

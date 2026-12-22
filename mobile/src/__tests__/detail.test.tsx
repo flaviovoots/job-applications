@@ -47,6 +47,7 @@ beforeEach(async () => {
       lastSyncAt: null,
     },
     syncNow,
+    syncSoon: jest.fn(),
   });
 });
 

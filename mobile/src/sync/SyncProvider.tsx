@@ -18,14 +18,17 @@ import { useAuth } from "../auth/AuthProvider";
 import { getSession } from "../auth/storage";
 import { useDatabase } from "../db/DatabaseProvider";
 import { getMeta } from "../store/meta";
+import { countOps } from "../store/outbox";
 import { refreshLocalData } from "../store/queries";
-import { syncOnce } from "./engine";
+import { syncOnce, type SyncResult } from "./engine";
 import { createScheduler, type Scheduler, type SyncState } from "./scheduler";
 
 export type Sync = {
   state: SyncState;
   /** Syncs now and resolves when the sync ends, however it ends. */
   syncNow: () => Promise<void>;
+  /** Syncs 2 seconds after its last call; for a change just queued. */
+  syncSoon: () => void;
 };
 
 const SyncContext = createContext<Sync | null>(null);
@@ -38,10 +41,13 @@ const IDLE: SyncState = {
   lastSyncAt: null,
 };
 
-async function send(body: SyncRequest): Promise<SyncResponse> {
+async function send(email: string, body: SyncRequest): Promise<SyncResponse> {
   const stored = await getSession();
-  // The server would refuse it too.
-  if (!stored) throw new ApiError(401, "No stored session");
+  // Without a token the server would refuse it too, but with another
+  // account's it would store these changes in that account.
+  if (stored?.email !== email) {
+    throw new ApiError(401, "No stored session for the account");
+  }
   return apiFetch<SyncResponse>("/api/sync", {
     method: "POST",
     token: stored.token,
@@ -66,12 +72,21 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     let signedOut = false;
 
     const run = async (onSlow: () => void) => {
-      const result = await syncOnce(db, { email, send, onSlow });
-      if (result === "synced") {
+      let result: SyncResult;
+      // Again while operations are queued: the batch was full, or a change
+      // was made during the request.
+      do {
+        result = await syncOnce(db, {
+          email,
+          send: (body) => send(email, body),
+          onSlow,
+        });
+        if (result !== "synced") break;
         // Waits for the screens' queries, so none shows the old data under
         // "synced".
         await refreshLocalData(queryClient);
-      }
+        // Uncounted, they wait for the next sync: `run` never rejects.
+      } while (!signedOut && (await countOps(db).catch(() => 0)) > 0);
       // A 401 that comes after a sign-out is about the old token, and
       // expire() would erase the session of a new sign-in.
       if (result === "signedOut" && !signedOut) await expire();
@@ -129,7 +144,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     await scheduler?.request();
   }, [scheduler]);
 
-  const sync = useMemo(() => ({ state, syncNow }), [state, syncNow]);
+  const syncSoon = useCallback(() => scheduler?.requestSoon(), [scheduler]);
+
+  const sync = useMemo(
+    () => ({ state, syncNow, syncSoon }),
+    [state, syncNow, syncSoon],
+  );
   return <SyncContext value={sync}>{children}</SyncContext>;
 }
 

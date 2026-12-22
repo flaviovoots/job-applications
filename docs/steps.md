@@ -3429,13 +3429,13 @@ Each step: write the test, watch it fail, then make it pass, on
       `meta`, so the failing-halfway test covers them too; `useQueueCounts`
       takes its two counts from `unsentChanges`.
 - [x] 4.7 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: local queue and visible state.
+- [x] Commit point: local queue and visible state.
 
 ### Sync
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 5.1 `mobile/src/sync/engine.test.ts`, then `engine.ts`. `syncOnce`
+- [x] 5.1 `mobile/src/sync/engine.test.ts`, then `engine.ts`. `syncOnce`
       sends the queued operations in order, as many as fit in 90 KB of JSON
       counted in UTF-8 bytes, and always at least one. With the answer, in
       the transaction that stores it: refused operations (`rejected`,
@@ -3447,31 +3447,44 @@ Each step: write the test, watch it fail, then make it pass.
       queued while the request was out stays. A result for an operation no
       longer queued is ignored. An answer without a result for each
       operation sent stores nothing and gives `failed`. Offline, a 5xx and a
-      401 leave the queue as it was.
-- [ ] 5.2 `scheduler.test.ts`, then `scheduler.ts`: `requestSoon()` syncs 2
+      401 leave the queue as it was → a field message carries its field's
+      label ("Next step: At most 1,000 characters"), one per line; a refused
+      change to an application the phone no longer has, from a form left open
+      while a sync removed it, is named "Unknown application".
+- [x] 5.2 `scheduler.test.ts`, then `scheduler.ts`: `requestSoon()` syncs 2
       seconds after its last call. `stop()` cancels it, and a sync that
-      starts meanwhile takes its place.
-- [ ] 5.3 `SyncProvider.test.tsx`, then `SyncProvider.tsx`. A sync goes on
+      starts meanwhile takes its place → while stopped it does nothing, and
+      it has a timer of its own, so a sync already running when it's called
+      doesn't cancel it.
+- [x] 5.3 `SyncProvider.test.tsx`, then `SyncProvider.tsx`. A sync goes on
       with the next batch while operations are queued, so one queued during a
       request goes out right after it, and the screens read again after each
       batch stored. `useSync()` also gives `syncSoon()`. `useQueueChange()`
       (`mobile/src/sync/useQueueChange.ts`, with its test) gives the screens
       one call: queue the operations, refresh the local queries, and ask for
-      a sync.
-- [ ] 5.4 `SyncBar.test.tsx`, then `SyncBar.tsx`. With changes waiting: "1
+      a sync → the batches stop at a sign-out, and a request goes out only
+      with the token of the account the queue belongs to, so changes can't
+      reach another account.
+- [x] 5.4 `SyncBar.test.tsx`, then `SyncBar.tsx`. With changes waiting: "1
       change waiting" or "3 changes waiting", ending "· offline" or "· sync
       failed" after such a sync; "Waking server…" still comes first. With
       problems, "Sync problems (2)" at the right end opens
-      `/sync-problems`. With neither, the bar reads as before.
-- [ ] 5.5 `session.test.ts` and `AuthProvider.test.tsx`, then `session.ts`
+      `/sync-problems`. With neither, the bar reads as before → the link's
+      `href` is cast to `Href` until 6.6 adds the route's file, which then
+      removes the cast; nothing can show the link before that.
+- [x] 5.5 `session.test.ts` and `AuthProvider.test.tsx`, then `session.ts`
       and `AuthProvider.tsx`. When another account signs in while the phone
       holds unsent changes or problems, `signIn` asks before it saves the
       session: on no, it sends the new token to `POST /auth/mobile/logout`,
       gives `cancelled`, and the queue stays; on yes, the data is erased as
       before. The same account, or a phone with nothing unsent, isn't asked.
       The question is an `Alert` from `mobile/src/auth/confirmErase.ts`,
-      naming the counts: "2 changes are waiting and will be lost."
-- [ ] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+      naming the counts: "2 changes are waiting and will be lost." →
+      `session.signIn` takes the question as a function of the new account's
+      email, and `AuthProvider`, which has the database, gives it; the title
+      is "Erase unsent changes?", with "Cancel" and "Erase", and closing it
+      is a no; refused changes read "1 sync problem will be lost.".
+- [x] 5.6 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: push sync in the app.
 
 ### Screens

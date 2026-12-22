@@ -4,10 +4,10 @@ import * as Network from "expo-network";
 import type { ReactNode } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
-import type { SyncResponse } from "../../../shared/sync.js";
+import type { SyncRequest, SyncResponse } from "../../../shared/sync.js";
 import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
-import { ApiError, apiFetch, NetworkError } from "../api";
+import { ApiError, apiFetch, type ApiFetchOptions, NetworkError } from "../api";
 import { type AuthState, useAuth } from "../auth/AuthProvider";
 import { getSession } from "../auth/storage";
 import type { Db } from "../db/adapter";
@@ -16,7 +16,12 @@ import { openDatabase } from "../db/expoSqlite";
 import { migrate } from "../db/schema";
 import { claimLocalData, eraseLocalData } from "../store/account";
 import { setMeta } from "../store/meta";
-import { makeQueryClient, useApplicationList } from "../store/queries";
+import { countOps, listOps, type NewOp, queueOps } from "../store/outbox";
+import {
+  makeQueryClient,
+  useApplicationList,
+  useQueueCounts,
+} from "../store/queries";
 import { saveCopies } from "../store/serverCopies";
 import { SyncProvider, useSync } from "./SyncProvider";
 
@@ -105,6 +110,40 @@ function buildAnswer(): SyncResponse {
     applications: [buildApplication({ id: "app-1", role: "Manager" })],
     ids: ["app-1"],
   };
+}
+
+// The server's answer when it applies every operation sent.
+async function applyAll(
+  _path: string,
+  { body }: ApiFetchOptions = {},
+): Promise<SyncResponse> {
+  const { ops } = body as SyncRequest;
+  return {
+    ...buildAnswer(),
+    results: ops.map(({ seq }) => ({ seq, outcome: "applied" })),
+  };
+}
+
+// A change too long to share a request with another one.
+function longChange(field: "jobDescription" | "coverLetter"): NewOp {
+  return {
+    v: 1,
+    type: "set",
+    appId: "app-1",
+    occurredAt: "2026-12-15T10:30:00.000Z",
+    field,
+    from: null,
+    to: "x".repeat(60_000),
+  };
+}
+
+// The seqs each request carried.
+function sentSeqs(): number[][] {
+  return jest
+    .mocked(apiFetch)
+    .mock.calls.map(([, options = {}]) =>
+      (options.body as SyncRequest).ops.map((op) => op.seq),
+    );
 }
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -227,6 +266,132 @@ describe("signed in", () => {
   });
 });
 
+describe("with changes queued", () => {
+  it("sends one batch after another until none is left", async () => {
+    await queueOps(db, [
+      longChange("jobDescription"),
+      longChange("coverLetter"),
+    ]);
+    jest.mocked(apiFetch).mockImplementation(applyAll as typeof apiFetch);
+
+    const { result } = await renderSync();
+
+    expect(sentSeqs()).toEqual([[1], [2]]);
+    expect(await countOps(db)).toBe(0);
+    expect(result.current.state).toMatchObject({
+      running: false,
+      lastResult: "synced",
+    });
+  });
+
+  it("sends one made during a request right after it", async () => {
+    const answer = holdRequest();
+    jest.mocked(apiFetch).mockImplementation(applyAll as typeof apiFetch);
+    await renderSync();
+    await queueOps(db, [longChange("coverLetter")]);
+
+    await answer(buildAnswer());
+
+    expect(sentSeqs()).toEqual([[], [1]]);
+    expect(await countOps(db)).toBe(0);
+  });
+
+  it("reads the screens' data again after each batch", async () => {
+    await queueOps(db, [
+      longChange("jobDescription"),
+      longChange("coverLetter"),
+    ]);
+    const answerFirst = holdRequest();
+    const answerSecond = holdRequest();
+    const { result } = await renderHook(
+      () => [useSync().state.running, useQueueCounts().data?.waiting],
+      { wrapper },
+    );
+    await advance(SECOND);
+    expect(result.current).toEqual([true, 2]);
+
+    await answerFirst({
+      ...buildAnswer(),
+      results: [{ seq: 1, outcome: "applied" }],
+    });
+    expect(result.current).toEqual([true, 1]);
+
+    await answerSecond({
+      ...buildAnswer(),
+      results: [{ seq: 2, outcome: "applied" }],
+    });
+    expect(result.current).toEqual([false, 0]);
+  });
+
+  it("stops at a batch that fails, and keeps it queued", async () => {
+    await queueOps(db, [
+      longChange("jobDescription"),
+      longChange("coverLetter"),
+    ]);
+    jest
+      .mocked(apiFetch)
+      .mockImplementationOnce(applyAll as typeof apiFetch)
+      .mockRejectedValueOnce(new NetworkError());
+
+    const { result } = await renderSync();
+
+    expect(sentSeqs()).toEqual([[1], [2]]);
+    expect((await listOps(db)).map((op) => op.seq)).toEqual([2]);
+    expect(result.current.state.lastResult).toBe("offline");
+  });
+
+  // The scheduler waits for the sync to end before it starts another.
+  it("still ends when the queue can't be counted", async () => {
+    const { all } = db;
+    jest
+      .spyOn(db, "all")
+      .mockImplementation(async (sql, params) =>
+        sql === "SELECT COUNT(*) AS n FROM outbox"
+          ? Promise.reject(new Error("disk I/O error"))
+          : (all(sql, params) as never),
+      );
+
+    const { result } = await renderSync();
+
+    expect(result.current.state).toMatchObject({
+      running: false,
+      lastResult: "synced",
+    });
+  });
+
+  // The rest goes with the next sign-in's first sync.
+  it("sends no more batches once signed out", async () => {
+    await queueOps(db, [
+      longChange("jobDescription"),
+      longChange("coverLetter"),
+    ]);
+    const answer = holdRequest();
+    const { rerender } = await renderSync();
+    setAuth(SIGNED_OUT);
+    await rerender({});
+
+    await answer({
+      ...buildAnswer(),
+      results: [{ seq: 1, outcome: "applied" }],
+    });
+
+    expect(sentSeqs()).toEqual([[1]]);
+  });
+
+  // They would be stored in the other account's applications.
+  it("never sends them with another account's token", async () => {
+    await queueOps(db, [longChange("coverLetter")]);
+    jest
+      .mocked(getSession)
+      .mockResolvedValue({ token: "tok-2", email: "b@example.com" });
+
+    await renderSync();
+
+    expect(apiFetch).not.toHaveBeenCalled();
+    expect(await countOps(db)).toBe(1);
+  });
+});
+
 it.each<AuthState>([{ kind: "loading" }, SIGNED_OUT])(
   "doesn't sync while $kind",
   async (state) => {
@@ -236,6 +401,7 @@ it.each<AuthState>([{ kind: "loading" }, SIGNED_OUT])(
     await changeAppState("active");
     await changeNetwork(true);
     await act(() => result.current.syncNow());
+    await act(async () => result.current.syncSoon());
     await advance(HOUR);
 
     expect(apiFetch).not.toHaveBeenCalled();
@@ -379,6 +545,19 @@ describe("syncNow", () => {
     await answer(new NetworkError());
     expect(done).toHaveBeenCalledTimes(1);
     expect(result.current.state.lastResult).toBe("offline");
+  });
+});
+
+describe("syncSoon", () => {
+  it("syncs 2 seconds later", async () => {
+    const { result } = await renderSync();
+
+    await act(async () => result.current.syncSoon());
+    await advance(2 * SECOND - 1);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+
+    await advance(1);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
   });
 });
 

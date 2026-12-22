@@ -40,8 +40,12 @@ function nativeError(code: "CANCELLED" | "FAILED"): Error {
   return Object.assign(new Error(`Google sign-in: ${code}`), { code });
 }
 
+// Asked with the account's email before its session is saved.
+const mayReplaceData = jest.fn<Promise<boolean>, [string]>();
+
 beforeEach(() => {
   jest.resetAllMocks();
+  mayReplaceData.mockResolvedValue(true);
   jest.mocked(getConfig).mockReturnValue({
     apiUrl: API,
     googleClientId: CLIENT_ID,
@@ -66,7 +70,7 @@ describe("signIn", () => {
   it("trades the ID token for a bearer token and stores it with the email", async () => {
     const fetchSpy = mockFetch(jsonResponse(200, STORED));
 
-    await expect(signIn()).resolves.toEqual({
+    await expect(signIn(mayReplaceData)).resolves.toEqual({
       kind: "signedIn",
       email: "a@example.com",
     });
@@ -85,20 +89,69 @@ describe("signIn", () => {
     expect(saveSession).toHaveBeenCalledWith(STORED);
   });
 
+  it("asks about the phone's data before it saves the session", async () => {
+    mockFetch(jsonResponse(200, STORED));
+
+    await signIn(mayReplaceData);
+
+    expect(mayReplaceData.mock.calls).toEqual([["a@example.com"]]);
+    expect(mayReplaceData.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(saveSession).mock.invocationCallOrder[0],
+    );
+  });
+
+  // The server already made the token; unused, it would last 90 days.
+  it("on a no, ends the new token and gives cancelled, saving nothing", async () => {
+    const fetchSpy = mockFetch(jsonResponse(200, STORED));
+    fetchSpy
+      .mockResolvedValueOnce(jsonResponse(200, STORED))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    mayReplaceData.mockResolvedValue(false);
+
+    await expect(signIn(mayReplaceData)).resolves.toEqual({
+      kind: "cancelled",
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      `${API}/auth/mobile/logout`,
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer tok-1",
+        },
+      }),
+    );
+    expect(saveSession).not.toHaveBeenCalled();
+  });
+
+  it("gives cancelled on a no even when the token can't be ended", async () => {
+    mockFetchFailure().mockResolvedValueOnce(jsonResponse(200, STORED));
+    mayReplaceData.mockResolvedValue(false);
+
+    await expect(signIn(mayReplaceData)).resolves.toEqual({
+      kind: "cancelled",
+    });
+    expect(saveSession).not.toHaveBeenCalled();
+  });
+
   it("gives cancelled when the sheet is closed, without calling the server", async () => {
     jest
       .mocked(GoogleSignIn.signIn)
       .mockRejectedValue(nativeError("CANCELLED"));
     const fetchSpy = mockFetch(jsonResponse(200, STORED));
 
-    await expect(signIn()).resolves.toEqual({ kind: "cancelled" });
+    await expect(signIn(mayReplaceData)).resolves.toEqual({
+      kind: "cancelled",
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("gives refused when the server answers 403", async () => {
     mockFetch(jsonResponse(403, { error: "Not allowed", requestId: "req-1" }));
 
-    await expect(signIn()).resolves.toEqual({ kind: "refused" });
+    await expect(signIn(mayReplaceData)).resolves.toEqual({ kind: "refused" });
     expect(saveSession).not.toHaveBeenCalled();
   });
 
@@ -125,7 +178,7 @@ describe("signIn", () => {
     arrange();
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 
-    await expect(signIn()).resolves.toEqual({ kind: "failed" });
+    await expect(signIn(mayReplaceData)).resolves.toEqual({ kind: "failed" });
     expect(saveSession).not.toHaveBeenCalled();
     // Shows the reason in Metro's log and Android's logcat.
     expect(warn).toHaveBeenCalled();

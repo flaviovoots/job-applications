@@ -38,7 +38,14 @@ function isCancelled(err: unknown): boolean {
   );
 }
 
-export async function signIn(): Promise<SignInResult> {
+/**
+ * Signs in with Google and stores the session. Before that, `mayReplaceData`
+ * says whether the phone's data may become this account's; on a no, nothing
+ * is stored and the result is `cancelled`.
+ */
+export async function signIn(
+  mayReplaceData: (email: string) => Promise<boolean>,
+): Promise<SignInResult> {
   try {
     const idToken = await GoogleSignIn.signIn(getConfig().googleClientId);
     const deviceId = await getDeviceId();
@@ -46,6 +53,10 @@ export async function signIn(): Promise<SignInResult> {
       method: "POST",
       body: { idToken, deviceId, deviceName: deviceName() },
     });
+    if (!(await mayReplaceData(session.email))) {
+      await endToken(session.token);
+      return { kind: "cancelled" };
+    }
     await saveSession(session);
     return { kind: "signedIn", email: session.email };
   } catch (err) {
@@ -80,20 +91,20 @@ export async function expireSession(): Promise<void> {
   await eraseSession();
 }
 
+// Offline, or when the token has already ended, the phone goes on without it:
+// the server's copy expires after 90 days unused.
+async function endToken(token: string): Promise<void> {
+  try {
+    await apiFetch("/auth/mobile/logout", { method: "POST", token });
+  } catch {
+    // Nothing more to do.
+  }
+}
+
 /** Signs this phone out. The device id stays. */
 export async function signOut(): Promise<void> {
   const stored = await getSession();
-  if (stored) {
-    try {
-      await apiFetch("/auth/mobile/logout", {
-        method: "POST",
-        token: stored.token,
-      });
-    } catch {
-      // Offline, or the token already ended: the phone erases it anyway,
-      // and the server's copy expires after 90 days unused.
-    }
-  }
+  if (stored) await endToken(stored.token);
   await eraseSession();
 
   try {

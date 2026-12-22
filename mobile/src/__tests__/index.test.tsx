@@ -98,6 +98,7 @@ function setSync(state: Partial<SyncState>): void {
       ...state,
     },
     syncNow,
+    syncSoon: jest.fn(),
   });
 }
 
