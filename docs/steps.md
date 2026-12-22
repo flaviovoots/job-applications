@@ -3349,30 +3349,41 @@ Each step: write the test, watch it fail, then make it pass.
       including for a document stored before `refused` existed; a device
       deleted during the request (signed out) gives 401.
 - [x] 3.6 Run `pnpm check`.
-- [ ] Commit point: operations in the sync endpoint.
+- [x] Commit point: operations in the sync endpoint.
 
 ### Queue and visible state
 
 Each step: write the test, watch it fail, then make it pass, on
 `node:sqlite` as in Stage M2.
 
-- [ ] 4.1 `mobile/src/db/schema.test.ts`, then `schema.ts`. Version 2 creates
+- [x] 4.1 `mobile/src/db/schema.test.ts`, then `schema.ts`. Version 2 creates
       `outbox` and `sync_problems` as in the design's "Local database", and
       `sync_problems` also has `application TEXT NOT NULL`. A new database
       ends at version 2 with the four tables; one at version 1 with Stage
-      M2's rows keeps its copies and `meta`.
-- [ ] 4.2 `mobile/src/store/outbox.test.ts`, then `outbox.ts`.
+      M2's rows keeps its copies and `meta` → `STEPS` is exported, so the
+      test builds Stage M2's database with its first step only; `outbox.op`
+      holds the operation without its `seq`, which is the row's key; the
+      test also checks each column and both `AUTOINCREMENT`s.
+- [x] 4.2 `mobile/src/store/outbox.test.ts`, then `outbox.ts`.
       `queueOps(db, ops)` inserts the operations in one transaction, all or
       none, with nothing read inside it, so it waits for a sync's write
       instead of failing with "database is locked". `listOps(db)` gives them
       in order with their `seq`; `deleteOps(db, seqs)` and `countOps(db)`.
       A `seq` is never used twice, even once the queue is emptied: the server
       would skip the new operation as a duplicate. `newId()` gives 24
-      lowercase hex digits, the time then random bytes from `expo-crypto`.
-- [ ] 4.3 `mobile/src/store/problems.test.ts`, then `problems.ts`:
+      lowercase hex digits, the time then random bytes from `expo-crypto` →
+      `queueOps` takes `NewOp`s, operations without their `seq`, and an
+      empty list starts no transaction; `newId()` is 4 bytes of seconds then
+      8 random bytes (`getRandomBytes`), as a MongoDB id is laid out; "nothing
+      read" is tested with a spy on `all`.
+- [x] 4.3 `mobile/src/store/problems.test.ts`, then `problems.ts`:
       `addProblem`, `listProblems` (newest first), `dismissProblem(db, id)`
-      and `countProblems`.
-- [ ] 4.4 `mobile/src/store/visible.test.ts` and `queries.test.tsx`, then
+      and `countProblems` → `addProblem` takes the operation, its outcome,
+      the reason as one text, the application as the web writes it ("Acme –
+      Engineer") and the time, and the row's `app_id` is the operation's;
+      newest first is by `id`, not by `at`, so a clock set back can't
+      reorder them.
+- [x] 4.4 `mobile/src/store/visible.test.ts` and `queries.test.tsx`, then
       `visible.ts` and `queries.ts`. `listVisible(db)` and
       `getVisible(db, id)` replay each application's operations on its copy
       with `applyOp`, reading copies and queue in one statement, so a sync
@@ -3382,8 +3393,13 @@ Each step: write the test, watch it fail, then make it pass, on
       from the list and the detail. `readList` and `readDetail` read through
       them. `useQueueCounts()` gives the changes waiting and the open
       problems, and `refreshLocalData(queryClient)` refreshes it with the
-      list and the details.
-- [ ] 4.5 `mobile/src/store/edits.test.ts`, then `edits.ts`, which turns what
+      list and the details → the one statement is a `UNION ALL` of the copies
+      and the queue, ordered by `seq` with the copies at 0, and an operation
+      `applyOp` gives null for (no copy, not `create`) is skipped; the counts
+      have their own key, `queue`, beside `applications`; `SyncProvider`
+      already calls `refreshLocalData` after a stored sync, so the counts
+      follow it before 5.3.
+- [x] 4.5 `mobile/src/store/edits.test.ts`, then `edits.ts`, which turns what
       a screen holds into operations, or into the messages of `checkFields`.
       A new application gives one `create`. An edit gives one operation per
       field whose checked value differs from the one the form opened with, so
@@ -3392,13 +3408,27 @@ Each step: write the test, watch it fail, then make it pass, on
       conflict instead of overwritten unseen. One bad field queues nothing. A
       `status` is stamped with the phone's time, or a millisecond after the
       newest entry shown, if that is later. "Use <value>" gives a `set` and a
-      `dismissConflict`.
-- [ ] 4.6 `account.test.ts` and `serverCopies.test.ts`, then `account.ts` and
+      `dismissConflict` → `newApplication(values, now)` and
+      `editApplication(opened, values, now)` give `{ ok: true, ops }` or
+      `{ ok: false, errors }`, the operations in the fields' order; the form
+      holds `FormValues`, each field as text with "" for empty, and
+      `toFormValues(app)` starts the Edit form and 6.4's quick status, which
+      can go through `editApplication` too; "Use <value>" is
+      `takeOtherValue(app, conflict, now)`, since a name starting with `use`
+      reads as a React hook, and takes a `FieldConflict`, one that isn't on a
+      note (Stage M4); its `from` is the value shown when it's tapped.
+- [x] 4.6 `account.test.ts` and `serverCopies.test.ts`, then `account.ts` and
       `serverCopies.ts`. Erasing also empties `outbox` and `sync_problems`,
       and the next operation's `seq` still goes on from the last.
       `unsentChanges(db)` gives both counts and the email they belong to.
-      `dropMissing` keeps a copy that has a queued operation.
-- [ ] 4.7 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+      `dropMissing` keeps a copy that has a queued operation →
+      `unsentChanges` gives `{ waiting, problems, email }` from one
+      statement, so an erase that commits in between can't pair one
+      account's counts with another's email; the queue and problems are
+      erased before
+      `meta`, so the failing-halfway test covers them too; `useQueueCounts`
+      takes its two counts from `unsentChanges`.
+- [x] 4.7 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: local queue and visible state.
 
 ### Sync

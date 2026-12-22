@@ -18,11 +18,16 @@ export async function saveCopies(
   }
 }
 
-/** Deletes the copies whose id isn't in `ids`, the server's full list. */
+/**
+ * Deletes the copies whose id isn't in `ids`, the server's full list, and
+ * that have no queued operation: one waiting still shows its change.
+ */
 export async function dropMissing(db: Db, ids: string[]): Promise<void> {
   // The list goes in as one JSON parameter, whatever its length.
   await db.run(
-    "DELETE FROM server_copies WHERE id NOT IN (SELECT value FROM json_each(?))",
+    `DELETE FROM server_copies
+     WHERE id NOT IN (SELECT value FROM json_each(?))
+       AND id NOT IN (SELECT app_id FROM outbox)`,
     [JSON.stringify(ids)],
   );
 }

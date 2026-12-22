@@ -5,21 +5,36 @@ import { sortApplications } from "../../../shared/listView.js";
 import type { SyncApplication } from "../../../shared/sync.js";
 import type { Db } from "../db/adapter";
 import { useDatabase } from "../db/DatabaseProvider";
-import { getCopy, listCopies } from "./serverCopies";
+import { unsentChanges } from "./account";
+import { getVisible, listVisible } from "./visible";
 
-/** The active applications, in the web list's default order. */
+/**
+ * The active applications as the phone shows them, waiting changes
+ * included, in the web list's default order.
+ */
 export async function readList(db: Db): Promise<ApplicationSummary[]> {
-  const copies = await listCopies(db);
-  return sortApplications(copies.filter((copy) => copy.deletedAt === null));
+  const apps = await listVisible(db);
+  return sortApplications(apps.filter((app) => app.deletedAt === null));
 }
 
-/** One active application, or null when it's missing or in Trash. */
+/**
+ * One active application as the phone shows it, or null when it's missing
+ * or in Trash, waiting to go there included.
+ */
 export async function readDetail(
   db: Db,
   id: string,
 ): Promise<SyncApplication | null> {
-  const copy = await getCopy(db, id);
-  return copy?.deletedAt === null ? copy : null;
+  const app = await getVisible(db, id);
+  return app?.deletedAt === null ? app : null;
+}
+
+/** The changes waiting for the server, and the refused ones still open. */
+export type QueueCounts = { waiting: number; problems: number };
+
+async function readQueueCounts(db: Db): Promise<QueueCounts> {
+  const { waiting, problems } = await unsentChanges(db);
+  return { waiting, problems };
 }
 
 /**
@@ -41,6 +56,23 @@ export function makeQueryClient(): QueryClient {
  */
 export const APPLICATIONS = "applications";
 
+/** The key of the queue's counts. */
+export const QUEUE = "queue";
+
+/**
+ * Reads the local data again, for the screens that show it: the list, the
+ * details and the queue's counts. Call it after any write to the database;
+ * it resolves once the queries on screen have read.
+ */
+export async function refreshLocalData(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [APPLICATIONS] }),
+    queryClient.invalidateQueries({ queryKey: [QUEUE] }),
+  ]);
+}
+
 export function useApplicationList() {
   const db = useDatabase();
   return useQuery({ queryKey: [APPLICATIONS], queryFn: () => readList(db) });
@@ -53,4 +85,10 @@ export function useApplication(id: string) {
     queryKey: [APPLICATIONS, id],
     queryFn: () => readDetail(db, id),
   });
+}
+
+/** The changes waiting and the open problems, for the sync bar. */
+export function useQueueCounts() {
+  const db = useDatabase();
+  return useQuery({ queryKey: [QUEUE], queryFn: () => readQueueCounts(db) });
 }

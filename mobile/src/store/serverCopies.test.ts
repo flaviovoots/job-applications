@@ -2,7 +2,10 @@ import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import type { Db } from "../db/adapter";
 import { migrate } from "../db/schema";
+import { queueOps } from "./outbox";
 import { dropMissing, getCopy, listCopies, saveCopies } from "./serverCopies";
+
+const AT = "2026-12-20T09:00:00.000Z";
 
 let db: Db;
 
@@ -92,5 +95,17 @@ describe("dropMissing", () => {
     await dropMissing(db, []);
 
     expect(await copyIds()).toEqual([]);
+  });
+
+  // Its refused result moves the change to Sync problems first; until then,
+  // the change it's waiting for still shows.
+  it("keeps a copy that has a queued operation", async () => {
+    await queueOps(db, [
+      { v: 1, type: "trash", appId: "app-2", occurredAt: AT },
+    ]);
+
+    await dropMissing(db, ["app-1"]);
+
+    expect(await copyIds()).toEqual(["app-1", "app-2"]);
   });
 });

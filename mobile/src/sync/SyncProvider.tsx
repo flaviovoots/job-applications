@@ -18,7 +18,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { getSession } from "../auth/storage";
 import { useDatabase } from "../db/DatabaseProvider";
 import { getMeta } from "../store/meta";
-import { APPLICATIONS } from "../store/queries";
+import { refreshLocalData } from "../store/queries";
 import { syncOnce } from "./engine";
 import { createScheduler, type Scheduler, type SyncState } from "./scheduler";
 
@@ -70,7 +70,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (result === "synced") {
         // Waits for the screens' queries, so none shows the old data under
         // "synced".
-        await queryClient.invalidateQueries({ queryKey: [APPLICATIONS] });
+        await refreshLocalData(queryClient);
       }
       // A 401 that comes after a sign-out is about the old token, and
       // expire() would erase the session of a new sign-in.

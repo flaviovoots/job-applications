@@ -12,12 +12,16 @@ import type { Db } from "../db/adapter";
 import { DatabaseProvider } from "../db/DatabaseProvider";
 import { openDatabase } from "../db/expoSqlite";
 import { migrate } from "../db/schema";
+import { type NewOp, queueOps } from "./outbox";
+import { addProblem } from "./problems";
 import {
   makeQueryClient,
   readDetail,
   readList,
+  refreshLocalData,
   useApplication,
   useApplicationList,
+  useQueueCounts,
 } from "./queries";
 import { saveCopies } from "./serverCopies";
 
@@ -25,6 +29,37 @@ import { saveCopies } from "./serverCopies";
 jest.mock("../db/expoSqlite", () => ({ openDatabase: jest.fn() }));
 
 const DELETED_AT = "2026-12-01T12:00:00.000Z";
+const AT = "2026-12-20T09:00:00.000Z";
+
+const toLisbon: NewOp = {
+  v: 1,
+  type: "set",
+  appId: "app-1",
+  occurredAt: AT,
+  field: "location",
+  from: null,
+  to: "Lisbon",
+};
+const trash: NewOp = { v: 1, type: "trash", appId: "app-2", occurredAt: AT };
+const create: NewOp = {
+  v: 1,
+  type: "create",
+  appId: "new-1",
+  occurredAt: AT,
+  fields: {
+    company: "Globex",
+    role: "Analyst",
+    status: "saved",
+    appliedDate: null,
+    jobUrl: null,
+    location: null,
+    salaryRange: null,
+    workMode: null,
+    nextStep: null,
+    jobDescription: null,
+    coverLetter: null,
+  },
+};
 
 let db: Db;
 let client: QueryClient;
@@ -67,6 +102,21 @@ describe("readList", () => {
       "older",
     ]);
   });
+
+  it("gives what the phone shows: waiting changes, and none waiting for Trash", async () => {
+    await saveCopies(db, [
+      buildApplication({ id: "app-1", appliedDate: "2026-11-10" }),
+      buildApplication({ id: "app-2", appliedDate: "2026-11-11" }),
+    ]);
+    await queueOps(db, [toLisbon, trash, create]);
+
+    const list = await readList(db);
+
+    expect(list.map((row) => [row.id, row.location])).toEqual([
+      ["new-1", null],
+      ["app-1", "Lisbon"],
+    ]);
+  });
 });
 
 describe("readDetail", () => {
@@ -84,6 +134,19 @@ describe("readDetail", () => {
 
     expect(await readDetail(db, "trashed")).toBeNull();
     expect(await readDetail(db, "missing")).toBeNull();
+  });
+
+  it("gives a waiting edit, and null for one waiting for Trash", async () => {
+    await saveCopies(db, [
+      buildApplication({ id: "app-1" }),
+      buildApplication({ id: "app-2" }),
+    ]);
+    await queueOps(db, [toLisbon, trash]);
+
+    expect(await readDetail(db, "app-1")).toEqual(
+      buildApplication({ id: "app-1", location: "Lisbon" }),
+    );
+    expect(await readDetail(db, "app-2")).toBeNull();
   });
 });
 
@@ -131,6 +194,42 @@ describe("the hooks", () => {
 
     await act(() => client.invalidateQueries({ queryKey: ["applications"] }));
     await waitFor(() => expect(roles()).toEqual(["Manager", "Manager"]));
+  });
+
+  it("give the changes waiting and the open problems, refreshed with the list and the details", async () => {
+    await saveCopies(db, [
+      buildApplication({ id: "app-1" }),
+      buildApplication({ id: "app-2" }),
+    ]);
+    const { result } = await renderHook(
+      () => ({
+        list: useApplicationList(),
+        detail: useApplication("app-1"),
+        counts: useQueueCounts(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.counts.data).toEqual({ waiting: 0, problems: 0 }),
+    );
+    expect(result.current.list.data).toHaveLength(2);
+
+    // A screen's change, then a refused one stored by a sync.
+    await queueOps(db, [toLisbon, trash]);
+    await addProblem(db, {
+      op: { ...create, seq: 1 },
+      outcome: "rejected",
+      message: "Company: Required",
+      application: "Globex – Analyst",
+      at: AT,
+    });
+    await act(() => refreshLocalData(client));
+
+    await waitFor(() => {
+      expect(result.current.counts.data).toEqual({ waiting: 2, problems: 1 });
+      expect(result.current.list.data?.map((row) => row.id)).toEqual(["app-1"]);
+      expect(result.current.detail.data?.location).toBe("Lisbon");
+    });
   });
 
   it("give a failed read's error at once, without retrying", async () => {
