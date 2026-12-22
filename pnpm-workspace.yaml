@@ -10,10 +10,16 @@ allowBuilds:
 # advisories (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4 and others).
 # test-exclude 6 calls glob 7's callback API, so it moves to 7 as well.
 # Drop these once jest's own ranges reach glob 14.0.6 and minimatch 11.0.8.
+#
+# plist comes from expo's xcode > simple-plist (GHSA-rwwr-mcmf-whxp), and
+# parse5 from jest-expo's jsdom 26 (GHSA-wp8c-jm64-5g84). Drop each once those
+# packages ask for a patched version themselves.
 overrides:
   "test-exclude@<7": "^7.0.2"
   "glob@>=7 <14.0.6": "^14.0.9"
   "minimatch@>=7.4.0 <11.0.8": "^11.0.12"
+  "plist@<5.0.1": "^5.0.1"
+  "parse5@>=7.0.0 <8.1.1": "^8.1.1"
 
 permissions:
   expo-sqlite:
