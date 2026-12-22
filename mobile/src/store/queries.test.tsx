@@ -22,6 +22,7 @@ import {
   useApplication,
   useApplicationList,
   useQueueCounts,
+  useSyncProblems,
 } from "./queries";
 import { saveCopies } from "./serverCopies";
 
@@ -206,6 +207,7 @@ describe("the hooks", () => {
         list: useApplicationList(),
         detail: useApplication("app-1"),
         counts: useQueueCounts(),
+        problems: useSyncProblems(),
       }),
       { wrapper },
     );
@@ -213,6 +215,7 @@ describe("the hooks", () => {
       expect(result.current.counts.data).toEqual({ waiting: 0, problems: 0 }),
     );
     expect(result.current.list.data).toHaveLength(2);
+    expect(result.current.problems.data).toEqual([]);
 
     // A screen's change, then a refused one stored by a sync.
     await queueOps(db, [toLisbon, trash]);
@@ -227,6 +230,9 @@ describe("the hooks", () => {
 
     await waitFor(() => {
       expect(result.current.counts.data).toEqual({ waiting: 2, problems: 1 });
+      expect(result.current.problems.data).toMatchObject([
+        { application: "Globex – Analyst", message: "Company: Required" },
+      ]);
       expect(result.current.list.data?.map((row) => row.id)).toEqual(["app-1"]);
       expect(result.current.detail.data?.location).toBe("Lisbon");
     });

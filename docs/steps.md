@@ -3521,32 +3521,40 @@ isn't in `.expo/types` yet, so after adding a route file, run
       sync that changes or removes the application meanwhile leaves the open
       form as it is → Save on an application a sync removed still queues the
       fields, so the refused text reaches Sync problems.
-- [ ] Commit point: add and edit on the phone.
-- [ ] 6.4 `detail.test.tsx`, then `components/QuickStatus.tsx` and the detail
+- [x] Commit point: add and edit on the phone.
+- [x] 6.4 `detail.test.tsx`, then `components/QuickStatus.tsx` and the detail
       screen: status, applied date and "Save status", which is disabled until
       something changes; a link to Edit; and "Move to Trash", which queues
       `trash` and goes back to the list. A new stored status or applied date
-      resets the quick status, as on the web.
-- [ ] 6.5 `detail.test.tsx`, then `components/ConflictNotice.tsx`, one above
+      resets the quick status, as on the web → the three sit between the
+      fields and the timeline, under "Change status", so the notes stay last;
+      the page keeps showing the application while it closes, since it reads
+      that it's in Trash before that.
+- [x] 6.5 `detail.test.tsx`, then `components/ConflictNotice.tsx`, one above
       the fields per conflict: "Location was also changed elsewhere to
       Lisbon." with "Use Lisbon" and "Dismiss"; for an empty value, "Location
       was also cleared elsewhere." with "Clear it"; for the next step and the
       two long texts, the other text below the notice, selectable, with "Use
       that text". Days and work modes show as on the page. A tap queues 4.5's
-      operations, and the notice goes at once.
-- [ ] 6.6 `sync-problems.test.tsx`, then `src/app/sync-problems.tsx`: newest
+      operations, and the notice goes at once → `edits.ts` gains
+      `dismissNotice` and `moveToTrash`; a conflict on a note's text isn't
+      shown until Stage M4.
+- [x] 6.6 `sync-problems.test.tsx`, then `src/app/sync-problems.tsx`: newest
       first, each with the application, what was tried ("Change next step",
       "Add application"), the reason, every text typed (selectable, so it can
-      be copied) and "Dismiss"; with none, "No sync problems.".
-- [ ] 6.7 `index.test.tsx` and `sign-in.test.tsx`, then both screens. "New"
+      be copied) and "Dismiss"; with none, "No sync problems." → a field that
+      was emptied reads "Clear location"; a new application shows each field
+      that was filled in, with its label.
+- [x] 6.7 `index.test.tsx` and `sign-in.test.tsx`, then both screens. "New"
       in the list's header opens the form. "Sign out" asks first when
       changes wait or problems are open. After a 401, the sign-in screen says
       "Signed out. 3 changes are waiting; sign in to send them.", and nothing
-      more when none wait.
-- [ ] 6.8 `layout.test.tsx`, then `_layout.tsx`: `new`,
+      more when none wait → "Sign out" counts the changes when it's tapped,
+      and signs out without asking when the database can't be read.
+- [x] 6.8 `layout.test.tsx`, then `_layout.tsx`: `new`,
       `applications/[id]/edit` and `sync-problems` behind the signed-in
       guard, with their titles.
-- [ ] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
+- [x] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
 - [ ] Commit point: status, Trash, conflicts and Sync problems on the phone.
 - [ ] 6.10 Push `dev` and check that CI passes.
 

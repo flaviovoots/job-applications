@@ -1,5 +1,6 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { userEvent } from "@testing-library/react-native";
+import { Stack } from "expo-router";
 import {
   act,
   fireEvent,
@@ -15,10 +16,13 @@ import { buildApplication } from "../../../shared/testData.js";
 import { openNodeDb } from "../../test/nodeSqlite";
 import Index from "../app/index";
 import { useAuth } from "../auth/AuthProvider";
+import { confirmErase } from "../auth/confirmErase";
 import type { Db } from "../db/adapter";
 import { DatabaseProvider } from "../db/DatabaseProvider";
 import { openDatabase } from "../db/expoSqlite";
 import { migrate } from "../db/schema";
+import { queueOps } from "../store/outbox";
+import { addProblem } from "../store/problems";
 import { makeQueryClient } from "../store/queries";
 import { saveCopies } from "../store/serverCopies";
 import type { SyncState } from "../sync/scheduler";
@@ -27,6 +31,7 @@ import { useSync } from "../sync/SyncProvider";
 // Factories, since the real files load native modules, which throw on import
 // outside a build that has them.
 jest.mock("../auth/AuthProvider", () => ({ useAuth: jest.fn() }));
+jest.mock("../auth/confirmErase");
 jest.mock("../db/expoSqlite", () => ({ openDatabase: jest.fn() }));
 jest.mock("../sync/SyncProvider", () => ({ useSync: jest.fn() }));
 // Always the same function, so a test can see when the screen marks itself
@@ -113,7 +118,9 @@ function wrapper({ children }: { children: ReactNode }) {
 async function renderIndex() {
   await renderRouter(
     {
+      _layout: () => <Stack />,
       index: Index,
+      new: () => <Text>New screen</Text>,
       "applications/[id]/index": () => <Text>Detail screen</Text>,
       "runtime-check": () => <Text>Runtime check screen</Text>,
     },
@@ -267,16 +274,96 @@ describe("the sync", () => {
   });
 });
 
-it("ends with the account's email, Sign out and Runtime check", async () => {
+it("opens the form from New in the header", async () => {
+  await renderList();
+
+  await fireEvent.press(screen.getByRole("link", { name: "New" }));
+
+  expect(screen).toHavePathname("/new");
+});
+
+it("ends with the account's email and Runtime check", async () => {
   await saveCopies(db, APPLICATIONS);
   await renderList();
   const footer = within(list());
 
   expect(footer.getByText("Signed in as a@example.com")).toBeOnTheScreen();
-  await fireEvent.press(footer.getByRole("button", { name: "Sign out" }));
-  expect(signOut).toHaveBeenCalledTimes(1);
   await fireEvent.press(footer.getByText("Runtime check"));
   expect(screen).toHavePathname("/runtime-check");
+});
+
+describe("Sign out", () => {
+  const trash = {
+    v: 1,
+    type: "trash",
+    appId: "older",
+    occurredAt: "2026-12-20T09:00:00.000Z",
+  } as const;
+
+  function button() {
+    return within(list()).getByRole("button", { name: "Sign out" });
+  }
+
+  it("asks nothing when every change was sent", async () => {
+    await saveCopies(db, APPLICATIONS);
+    await renderList();
+
+    await fireEvent.press(button());
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(confirmErase).not.toHaveBeenCalled();
+  });
+
+  it("asks first when changes wait, and does nothing on a no", async () => {
+    await queueOps(db, [trash]);
+    const [answered, answer] = pending<boolean>();
+    jest.mocked(confirmErase).mockReturnValue(answered);
+    await renderList();
+
+    await fireEvent.press(button());
+
+    await waitFor(() =>
+      expect(confirmErase).toHaveBeenCalledWith(
+        expect.objectContaining({ waiting: 1, problems: 0 }),
+      ),
+    );
+    expect(button()).toBeDisabled();
+
+    await answer(false);
+
+    expect(button()).toBeEnabled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("asks when only Sync problems are open, and signs out on a yes", async () => {
+    await addProblem(db, {
+      op: { ...trash, seq: 1 },
+      outcome: "notFound",
+      message: "It was deleted forever on another device.",
+      application: "Globex – Designer",
+      at: "2026-12-20T10:00:00.000Z",
+    });
+    jest.mocked(confirmErase).mockResolvedValue(true);
+    await renderList();
+
+    await fireEvent.press(button());
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(confirmErase).toHaveBeenCalledWith(
+      expect.objectContaining({ waiting: 0, problems: 1 }),
+    );
+  });
+
+  // Otherwise a broken database would leave no way out.
+  it("signs out without asking when the changes can't be counted", async () => {
+    await renderList();
+    jest.spyOn(db, "all").mockRejectedValue(new Error("disk I/O error"));
+
+    await fireEvent.press(button());
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(confirmErase).not.toHaveBeenCalled();
+  });
 });
 
 it("marks itself interactive once the list is read, not before", async () => {

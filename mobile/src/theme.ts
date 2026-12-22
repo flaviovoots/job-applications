@@ -20,6 +20,12 @@ export const TEXT_COLORS = {
 export const BACKGROUND = "#ffffff";
 export const BORDER = "#d1d5db";
 
+// A conflict's notice, amber like nothing else on the page.
+export const NOTICE_COLORS = {
+  backgroundColor: "#fffbeb",
+  borderColor: "#fcd34d",
+} as const;
+
 // Each status's badge colors: the hex values of the web's Tailwind colors in
 // client/src/lib/badges.ts. A status missing here fails the type check.
 export const STATUS_BADGES: Record<

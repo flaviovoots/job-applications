@@ -9,10 +9,12 @@ import {
 import SignIn from "../app/sign-in";
 import { type Auth, useAuth } from "../auth/AuthProvider";
 import type { SignInResult } from "../auth/session";
+import { type QueueCounts, useQueueCounts } from "../store/queries";
 
-// A factory, since the real file imports the sign-in module, which throws
-// on import outside a build that has it.
+// Factories, since the real files import native modules, which throw on
+// import outside a build that has them.
 jest.mock("../auth/AuthProvider", () => ({ useAuth: jest.fn() }));
+jest.mock("../store/queries", () => ({ useQueueCounts: jest.fn() }));
 
 const BUTTON = "Sign in with Google";
 const REFUSED = "This Google account is not allowed to use this app.";
@@ -20,7 +22,15 @@ const FAILED = "Sign-in failed. Try again.";
 
 let signIn: jest.Mock<Promise<SignInResult>, []>;
 
+// What the phone's database holds; undefined until it's read.
+function setCounts(counts: QueueCounts | undefined): void {
+  jest
+    .mocked(useQueueCounts)
+    .mockReturnValue({ data: counts } as ReturnType<typeof useQueueCounts>);
+}
+
 beforeEach(() => {
+  setCounts({ waiting: 0, problems: 0 });
   signIn = jest.fn();
   const auth: Auth = {
     state: { kind: "signedOut" },
@@ -104,6 +114,29 @@ it("clears the last message when the button is pressed again", async () => {
   await fireEvent.press(button());
 
   expect(screen.queryByText(FAILED)).not.toBeOnTheScreen();
+});
+
+// After a sync's 401, which keeps the queue; signing out erases it.
+it.each([
+  [3, "Signed out. 3 changes are waiting; sign in to send them."],
+  [1, "Signed out. 1 change is waiting; sign in to send it."],
+])("says that the phone holds changes: %d", async (waiting, text) => {
+  setCounts({ waiting, problems: 0 });
+
+  await renderSignIn();
+
+  expect(screen.getByText(text)).toBeOnTheScreen();
+});
+
+it.each<[string, QueueCounts | undefined]>([
+  ["none waits", { waiting: 0, problems: 1 }],
+  ["they aren't read yet", undefined],
+])("says nothing about changes when %s", async (_when, counts) => {
+  setCounts(counts);
+
+  await renderSignIn();
+
+  expect(screen.queryByText(/Signed out/)).not.toBeOnTheScreen();
 });
 
 it("opens the runtime check from its link", async () => {

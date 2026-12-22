@@ -1,11 +1,15 @@
-import { Link } from "expo-router";
+import { Link, Stack } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ApplicationSummary } from "../../../shared/api.js";
 import { useAuth } from "../auth/AuthProvider";
+import { confirmErase } from "../auth/confirmErase";
+import { Button } from "../components/Button";
 import { StatusBadge } from "../components/StatusBadge";
+import { useDatabase } from "../db/DatabaseProvider";
+import { unsentChanges } from "../store/account";
 import { useApplicationList } from "../store/queries";
 import { SyncBar } from "../sync/SyncBar";
 import { useSync } from "../sync/SyncProvider";
@@ -35,6 +39,7 @@ export default function Index() {
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen options={{ headerRight: NewLink }} />
       <SyncBar />
       <FlatList
         testID="applications"
@@ -47,6 +52,14 @@ export default function Index() {
         contentContainerStyle={{ paddingBottom: bottom }}
       />
     </View>
+  );
+}
+
+function NewLink() {
+  return (
+    <Link href="/new" style={styles.link}>
+      New
+    </Link>
   );
 }
 
@@ -67,14 +80,24 @@ function Row({ application }: { application: ApplicationSummary }) {
 // Below the rows until Stage M5's menu takes Sign out.
 function Account() {
   const { state, signOut } = useAuth();
+  const db = useDatabase();
   const [busy, setBusy] = useState(false);
   const email = state.kind === "signedIn" ? state.email : "";
+
+  // Signing out erases the phone's data, so it asks when some of it was never
+  // sent. When that can't be read, it still signs out: a broken database
+  // would otherwise leave no way to.
+  async function mayErase(): Promise<boolean> {
+    const unsent = await unsentChanges(db).catch(() => null);
+    if (!unsent || (unsent.waiting === 0 && unsent.problems === 0)) return true;
+    return confirmErase(unsent);
+  }
 
   // Waits for the server, up to Render's cold start.
   async function handleSignOut() {
     setBusy(true);
     try {
-      await signOut();
+      if (await mayErase()) await signOut();
     } finally {
       setBusy(false);
     }
@@ -83,17 +106,11 @@ function Account() {
   return (
     <View style={styles.account}>
       <Text style={styles.email}>{`Signed in as ${email}`}</Text>
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        title="Sign out"
         disabled={busy}
         onPress={() => void handleSignOut()}
-        style={({ pressed }) => [
-          styles.button,
-          (busy || pressed) && styles.buttonDimmed,
-        ]}
-      >
-        <Text style={styles.buttonText}>Sign out</Text>
-      </Pressable>
+      />
       <Link href="/runtime-check" style={styles.link}>
         Runtime check
       </Link>
@@ -138,22 +155,6 @@ const styles = StyleSheet.create({
   email: {
     fontSize: 16,
     color: TEXT_COLORS.normal,
-  },
-  button: {
-    alignSelf: "flex-start",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: TEXT_COLORS.link,
-  },
-  buttonDimmed: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: TEXT_COLORS.link,
   },
   link: {
     alignSelf: "flex-start",

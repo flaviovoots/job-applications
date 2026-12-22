@@ -1,8 +1,12 @@
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "../auth/AuthProvider";
+import { Button } from "../components/Button";
+import { ErrorText } from "../components/ErrorText";
+import { useQueueCounts } from "../store/queries";
+import { SPACING, TEXT_COLORS } from "../theme";
 import { useMarkInteractive } from "../useMarkInteractive";
 
 // The web app's messages.
@@ -13,6 +17,8 @@ const MESSAGES = {
 
 export default function SignIn() {
   const { state, signIn } = useAuth();
+  // Only a sync's 401 signs out with changes waiting: Sign out erases them.
+  const waiting = useQueueCounts().data?.waiting ?? 0;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // The layout opens this screen under the splash screen while the session
@@ -39,22 +45,20 @@ export default function SignIn() {
       <Text accessibilityRole="header" style={styles.title}>
         Job Applications Tracker
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => void handlePress()}
-        style={({ pressed }) => [
-          styles.button,
-          (busy || pressed) && styles.buttonDimmed,
-        ]}
-      >
-        <Text style={styles.buttonText}>Sign in with Google</Text>
-      </Pressable>
-      {message !== null ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {message}
+      {waiting > 0 ? (
+        <Text style={styles.waiting}>
+          {waiting === 1
+            ? "Signed out. 1 change is waiting; sign in to send it."
+            : `Signed out. ${waiting} changes are waiting; sign in to send them.`}
         </Text>
       ) : null}
+      <Button
+        main
+        title="Sign in with Google"
+        disabled={busy}
+        onPress={() => void handlePress()}
+      />
+      <ErrorText message={message} />
       <Link href="/runtime-check" style={styles.link}>
         Runtime check
       </Link>
@@ -65,36 +69,21 @@ export default function SignIn() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    padding: 16,
-    gap: 16,
+    padding: SPACING.medium,
+    gap: SPACING.medium,
   },
   title: {
     fontSize: 24,
     fontWeight: "600",
   },
-  button: {
-    alignSelf: "flex-start",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 6,
-    backgroundColor: "#1d4ed8",
-  },
-  buttonDimmed: {
-    opacity: 0.6,
-  },
-  buttonText: {
+  waiting: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#ffffff",
-  },
-  error: {
-    fontSize: 16,
-    color: "#b91c1c",
+    color: TEXT_COLORS.normal,
   },
   link: {
     alignSelf: "flex-start",
-    paddingVertical: 8,
+    paddingVertical: SPACING.small,
     fontSize: 16,
-    color: "#1d4ed8",
+    color: TEXT_COLORS.link,
   },
 });

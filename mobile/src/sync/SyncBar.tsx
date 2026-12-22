@@ -1,4 +1,4 @@
-import { type Href, Link } from "expo-router";
+import { Link } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -26,8 +26,7 @@ export function SyncBar() {
         {barText(state, waiting, now)}
       </Text>
       {problems > 0 ? (
-        // The cast goes when the screen's route file is added.
-        <Link href={"/sync-problems" as Href} style={styles.link}>
+        <Link href="/sync-problems" style={styles.link}>
           {`Sync problems (${problems})`}
         </Link>
       ) : null}

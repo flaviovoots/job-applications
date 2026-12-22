@@ -6,6 +6,7 @@ import type { SyncApplication } from "../../../shared/sync.js";
 import type { Db } from "../db/adapter";
 import { useDatabase } from "../db/DatabaseProvider";
 import { unsentChanges } from "./account";
+import { listProblems } from "./problems";
 import { getVisible, listVisible } from "./visible";
 
 /**
@@ -56,13 +57,13 @@ export function makeQueryClient(): QueryClient {
  */
 export const APPLICATIONS = "applications";
 
-/** The key of the queue's counts. */
+/** The key of the queue's counts, and the start of the Sync problems' key. */
 export const QUEUE = "queue";
 
 /**
  * Reads the local data again, for the screens that show it: the list, the
- * details and the queue's counts. Call it after any write to the database;
- * it resolves once the queries on screen have read.
+ * details, the queue's counts and the Sync problems. Call it after any write
+ * to the database; it resolves once the queries on screen have read.
  */
 export async function refreshLocalData(
   queryClient: QueryClient,
@@ -91,4 +92,13 @@ export function useApplication(id: string) {
 export function useQueueCounts() {
   const db = useDatabase();
   return useQuery({ queryKey: [QUEUE], queryFn: () => readQueueCounts(db) });
+}
+
+/** The open problems, the newest first. */
+export function useSyncProblems() {
+  const db = useDatabase();
+  return useQuery({
+    queryKey: [QUEUE, "problems"],
+    queryFn: () => listProblems(db),
+  });
 }

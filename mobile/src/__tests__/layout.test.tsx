@@ -22,6 +22,7 @@ import Index from "../app/index";
 import New from "../app/new";
 import RuntimeCheck from "../app/runtime-check";
 import SignIn from "../app/sign-in";
+import SyncProblems from "../app/sync-problems";
 import {
   checkSession,
   expireSession,
@@ -102,6 +103,7 @@ async function renderApp(
       "applications/[id]/index": Detail,
       "applications/[id]/edit": Edit,
       new: New,
+      "sync-problems": SyncProblems,
     },
     { initialUrl },
   );
@@ -170,18 +172,19 @@ it.each([
 );
 
 describe("signed out", () => {
-  it.each(["/", "/applications/app-1", "/applications/app-1/edit", "/new"])(
-    "shows the sign-in screen at %s, without syncing",
-    async (url) => {
-      await renderApp(SIGNED_OUT, url);
+  it.each([
+    "/",
+    "/applications/app-1",
+    "/applications/app-1/edit",
+    "/new",
+    "/sync-problems",
+  ])("shows the sign-in screen at %s, without syncing", async (url) => {
+    await renderApp(SIGNED_OUT, url);
 
-      expect(
-        await screen.findByRole("button", SIGN_IN_BUTTON),
-      ).toBeOnTheScreen();
-      expect(screen).toHavePathname("/sign-in");
-      expect(apiFetch).not.toHaveBeenCalled();
-    },
-  );
+    expect(await screen.findByRole("button", SIGN_IN_BUTTON)).toBeOnTheScreen();
+    expect(screen).toHavePathname("/sign-in");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
 
   it("goes to the signed-in screen once signed in", async () => {
     jest.mocked(signIn).mockResolvedValue(SIGNED_IN);
@@ -225,6 +228,7 @@ describe("signed in", () => {
   it.each([
     ["/new", "New application"],
     ["/applications/app-1/edit", "Edit application"],
+    ["/sync-problems", "Sync problems"],
   ] as const)("opens %s under the title %s", async (url, title) => {
     await renderApp(SIGNED_IN);
     await screen.findByText("Signed in as a@example.com");

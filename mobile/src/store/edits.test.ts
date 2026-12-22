@@ -2,9 +2,11 @@ import { getRandomBytes } from "expo-crypto";
 
 import { buildApplication } from "../../../shared/testData.js";
 import {
+  dismissNotice,
   editApplication,
   type FieldConflict,
   type FormValues,
+  moveToTrash,
   newApplication,
   takeOtherValue,
   toFormValues,
@@ -278,5 +280,35 @@ describe("takeOtherValue", () => {
       from: "Porto",
       to: null,
     });
+  });
+});
+
+describe("dismissNotice", () => {
+  it("drops the conflict and changes no field", () => {
+    const conflict: FieldConflict = {
+      id: "conflict-1",
+      field: "location",
+      kept: "Porto",
+      other: "Lisbon",
+      at: "2026-12-19T12:00:00.000Z",
+    };
+
+    expect(dismissNotice(opened, conflict, NOW)).toEqual([
+      {
+        v: 1,
+        type: "dismissConflict",
+        appId: "app-1",
+        occurredAt: AT,
+        conflictId: "conflict-1",
+      },
+    ]);
+  });
+});
+
+describe("moveToTrash", () => {
+  it("gives one trash at the phone's time", () => {
+    expect(moveToTrash(opened, NOW)).toEqual([
+      { v: 1, type: "trash", appId: "app-1", occurredAt: AT },
+    ]);
   });
 });

@@ -96,8 +96,23 @@ export function takeOtherValue(
       from: app[conflict.field],
       to: conflict.other,
     },
+    ...dismissNotice(app, conflict, now),
+  ];
+}
+
+/** "Dismiss" on a conflict: the value shown stays, and the notice goes. */
+export function dismissNotice(
+  app: SyncApplication,
+  conflict: FieldConflict,
+  now: Date,
+): NewOp[] {
+  return [
     { ...base(app.id, now), type: "dismissConflict", conflictId: conflict.id },
   ];
+}
+
+export function moveToTrash(app: SyncApplication, now: Date): NewOp[] {
+  return [{ ...base(app.id, now), type: "trash" }];
 }
 
 function base(appId: string, now: Date) {
