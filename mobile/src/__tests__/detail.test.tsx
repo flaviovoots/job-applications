@@ -375,6 +375,40 @@ describe("the quick status", () => {
     expect(saveButton()).toBeDisabled();
   });
 
+  // A sync that is writing makes the save wait for it.
+  it("keeps a choice made while a save is still being written", async () => {
+    await renderApplication({ status: "saved" });
+    const transaction = db.transaction.bind(db);
+    let write = () => {};
+    const turn = new Promise<void>((resolve) => (write = resolve));
+    jest.spyOn(db, "transaction").mockImplementation(async (fn) => {
+      await turn;
+      return transaction(fn);
+    });
+
+    await fireEvent.press(choice("Offer"));
+    await press("Save status");
+    await fireEvent.press(choice("Rejected"));
+    await act(async () => write());
+    await waitFor(() =>
+      expect(textsFrom("Status").slice(0, 2)).toEqual(["Status", "Offer"]),
+    );
+
+    expect(choice("Rejected")).toBeChecked();
+    expect(saveButton()).toBeEnabled();
+
+    await press("Save status");
+
+    await waitFor(() =>
+      expect(textsFrom("Status").slice(0, 2)).toEqual(["Status", "Rejected"]),
+    );
+    expect(saveButton()).toBeDisabled();
+    expect(await listOps(db)).toEqual([
+      { ...op, seq: 1, type: "status", to: "offer" },
+      { ...op, seq: 2, type: "status", to: "rejected" },
+    ]);
+  });
+
   it("says so when the queue can't be written, and keeps the choice", async () => {
     await renderApplication({ status: "saved" });
     failToQueue();

@@ -77,10 +77,7 @@ export default function Detail() {
               />
             ))}
             <Fields application={application} />
-            <QuickStatus
-              key={`${application.status}|${application.appliedDate}`}
-              application={application}
-            />
+            <QuickStatus application={application} />
             <View style={styles.section}>
               <ErrorText message={message} />
               <View style={styles.actions}>
