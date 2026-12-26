@@ -110,17 +110,37 @@ start working.
 
 The app keeps a copy of the signed-in user's applications on the phone, in a
 SQLite database (`jobs.db`), so the list and the detail pages show offline
-too. `POST /api/sync` fills and refreshes it:
+too. A change made on the phone shows at once and waits in the same database
+for the next sync. `POST /api/sync` sends the waiting changes, then fills and
+refreshes the copy:
 
 - when the app starts or comes back to the foreground
 - when the network returns
+- 2 seconds after a change made on the phone
 - on pull to refresh
 - every 5 minutes while the app is open
 
-Signing out erases the copy, and so does signing in with another account. To
-reset it by hand, clear the app's storage in Android's settings (Storage &
-cache → Clear storage). That also signs the app out, and the next sign-in
-fills the copy again.
+Two things can need an answer after a sync:
+
+- A notice on the detail page, such as "Location was also changed elsewhere to
+  Lisbon.", means that the field changed both on the phone and elsewhere. The
+  phone's value was kept. "Use Lisbon" takes the other one, and "Dismiss"
+  keeps the phone's.
+- "Sync problems (1)" in the bar under the header means that the server
+  refused a change, for example to an application deleted forever on the web.
+  It opens a screen with the reason and the text that was typed, which can be
+  copied until "Dismiss" removes it.
+
+Signing out erases the copy, and so does signing in with another account.
+Changes not sent yet and open sync problems are lost with it, so the app asks
+first when there are any.
+
+To reset the copy by hand, clear the app's storage in Android's settings
+(Storage & cache → Clear storage). That also signs the app out, and it loses
+changes not sent yet without asking. The next sign-in fills the copy again.
+
+Android's backup is off (`allowBackup` in `mobile/app.config.ts`), since a
+restored database would bring back changes already sent.
 
 ### Development build
 

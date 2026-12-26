@@ -3555,8 +3555,8 @@ isn't in `.expo/types` yet, so after adding a route file, run
       `applications/[id]/edit` and `sync-problems` behind the signed-in
       guard, with their titles.
 - [x] 6.9 Run `pnpm check`, `pnpm mobile:typecheck` and `pnpm mobile:test`.
-- [ ] Commit point: status, Trash, conflicts and Sync problems on the phone.
-- [ ] 6.10 Push `dev` and check that CI passes.
+- [x] Commit point: status, Trash, conflicts and Sync problems on the phone.
+- [x] 6.10 Push `dev` and check that CI passes.
 
 ### On the phone
 
@@ -3564,13 +3564,13 @@ From 7.4 on, the phone goes offline with airplane mode: "Jobs (dev)" keeps
 running on the JavaScript it has loaded, as long as it isn't closed. 7.2 and
 7.3 close it, so they stop `pnpm dev:server` instead.
 
-- [ ] 7.1 Install 1.4's build from its page over the old "Jobs (dev)", without
+- [x] 7.1 Install 1.4's build from its page over the old "Jobs (dev)", without
       uninstalling it: its database at version 1 must stay.
-- [ ] 7.2 Run `pnpm mobile:start`, with `pnpm dev:server` stopped. Open "Jobs
+- [x] 7.2 Run `pnpm mobile:start`, with `pnpm dev:server` stopped. Open "Jobs
       (dev)", signed in since Stage M2: the list and a detail page show Stage
       M2's data under "Offline · synced …", so the upgrade to version 2 kept
       it.
-- [ ] 7.3 Still without the server, tap New. A 151-character company gives
+- [x] 7.3 Still without the server, tap New. A 151-character company gives
       "At most 150 characters" and the bar stays as it was. Fix it, type ten
       lines in Cover letter (the keyboard hides none of them), pick an
       applied date, clear it, and save: the row shows, under "1 change
@@ -3579,28 +3579,38 @@ running on the JavaScript it has loaded, as long as it isn't closed. 7.2 and
       it: nothing is lost. Start `pnpm dev:server` and pull down: "All
       changes synced", and the web app on `localhost` shows the same fields,
       date and timeline.
-- [ ] 7.4 Turn on airplane mode. On the web, change that application's
+- [x] 7.4 Turn on airplane mode. On the web, change that application's
       location to Lisbon, and on the phone to Remote. Turn airplane mode off:
       both show Remote, and the phone the notice. Tap "Use Lisbon", and after
       the sync the web shows Lisbon. Make another conflict the same way, and
       tap "Dismiss": the notice goes and the phone's value stays.
-- [ ] 7.5 In airplane mode again, edit its next step on the phone, and on the
+- [x] 7.5 In airplane mode again, edit its next step on the phone, and on the
       web move it to Trash and delete it forever. Back online, its row is
       gone and "Sync problems (1)" holds the text. Dismiss it. Then move
-      another application to Trash on the phone: the web's Trash shows it.
-- [ ] 7.6 In airplane mode, change a status, then tap "Sign out": the question
+      another application to Trash on the phone: the web's Trash shows it →
+      with the application's own page open, that page says "Application not
+      found." once it's deleted forever; the row's absence shows on the list.
+- [x] 7.6 In airplane mode, change a status, then tap "Sign out": the question
       says 1 change is waiting (2 with a new applied date). Cancel. In Atlas,
       delete this phone's document from `jobs_dev`'s `mobiledevices`, and
       turn airplane mode off: the sign-in screen says the change is waiting.
       Sign in with the same account: it reaches the web.
-- [ ] 7.7 Pull down on the list and, while it syncs, save a status change; ten
+- [x] 7.7 Pull down on the list and, while it syncs, save a status change; ten
       times, with no "Couldn't save on this phone." and every change on the
       web after. This is the one check of two connections writing at once on
-      `expo-sqlite`.
+      `expo-sqlite` → done from the detail page, whose pull runs the same
+      sync. In the second run, all 15 changes the phone queued reached the
+      server, the ten saves in the order asked, with no "Couldn't save on
+      this phone.". It found a bug, fixed in `1b11743`: a status chosen while
+      a save was still being written was dropped when the save landed, and
+      the pale button made it look saved. The quick status now keeps a choice
+      made during its own save, and no longer resets through a `key` on the
+      page (6.4). After the fix, four saves in quick succession all reached
+      the server.
 
 ### Docs and checklist
 
-- [ ] 8.1 In `docs/mobile-acceptance-checklist.md`, add M3.1 to M3.6, each
+- [x] 8.1 In `docs/mobile-acceptance-checklist.md`, add M3.1 to M3.6, each
       starting where the line before leaves the app, with "Jobs" signed in
       with the second account, which holds at least three applications.
       M3.1, M3.2, M3.3 and M3.5 turn on airplane mode, make their change and
@@ -3616,13 +3626,16 @@ running on the JavaScript it has loaded, as long as it isn't closed. 7.2 and
       mode, deletes the phone's document from `jobs_prod`'s `mobiledevices`
       and goes online (the sign-in screen with "1 change is waiting"), signs
       in with the author's account (the question; Cancel stays signed out),
-      then with the second account (the edit reaches the web).
-- [ ] 8.2 Type the README's mobile additions: changes made on the phone wait
+      then with the second account (the edit reaches the web) → M3.2 and M3.3
+      use the application M3.1 adds; M3.5 goes back to the list before it
+      looks, since the deleted application's own page only says "Application
+      not found." (7.5).
+- [x] 8.2 Type the README's mobile additions: changes made on the phone wait
       in `jobs.db` and go out with the next sync, 2 seconds after a change
       when online; what a conflict notice and "Sync problems" mean; signing
       out or clearing the app's storage loses changes not sent yet; and
       Android's backup is off.
-- [ ] 8.3 Run `pnpm check`.
+- [x] 8.3 Run `pnpm check`.
 - [ ] Commit point: README and mobile checklist.
 - [ ] 8.4 Push `dev` and check that CI passes.
 
