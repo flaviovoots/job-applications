@@ -1,4 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { queryClient } from "../queryClient";
@@ -35,6 +41,18 @@ function definitionOf(term: string) {
 
 function trashButton() {
   return screen.getByRole("button", { name: "Move to Trash" });
+}
+
+function statusSelect() {
+  return screen.getByLabelText("Status") as HTMLSelectElement;
+}
+
+function chooseStatus(value: string) {
+  fireEvent.change(statusSelect(), { target: { value } });
+}
+
+function saveButton() {
+  return screen.getByRole("button", { name: "Save status" });
 }
 
 // GET /api/me answers 200, then the detail's answer. Each test queues the
@@ -162,7 +180,75 @@ describe("DetailPage", () => {
     expect(document.activeElement).not.toBe(notesSection());
   });
 
-  // A note change bumps updatedAt, so a QuickStatus keyed on it would reset.
+  // The save and the reload after it are two requests, both slow here.
+  it("keeps a status chosen while a save is out, to be saved next", async () => {
+    const fetchSpy = await renderLoaded();
+    let answerPatch = (_: Response) => {};
+    let answerReload = (_: Response) => {};
+    fetchSpy
+      .mockReturnValueOnce(new Promise((resolve) => (answerPatch = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (answerReload = resolve)));
+
+    chooseStatus("interviewing");
+    fireEvent.click(saveButton());
+    chooseStatus("offer");
+    const interviewing = { ...application, status: "interviewing" };
+    answerPatch(jsonResponse(200, interviewing));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(4));
+
+    // Until the page shows the first save, a second one would race with it.
+    expect(saveButton()).toHaveProperty("disabled", true);
+
+    answerReload(jsonResponse(200, interviewing));
+    await waitFor(() =>
+      expect(definitionOf("Status").textContent).toBe("Interviewing"),
+    );
+
+    expect(statusSelect().value).toBe("offer");
+    await waitFor(() => expect(saveButton()).toHaveProperty("disabled", false));
+
+    const offer = { ...application, status: "offer" };
+    fetchSpy
+      .mockResolvedValueOnce(jsonResponse(200, offer))
+      .mockResolvedValueOnce(jsonResponse(200, offer));
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(definitionOf("Status").textContent).toBe("Offer"),
+    );
+    expect(JSON.parse(fetchSpy.mock.calls[4][1]?.body as string)).toEqual({
+      status: "offer",
+    });
+    expect(statusSelect().value).toBe("offer");
+    expect(saveButton()).toHaveProperty("disabled", true);
+  });
+
+  it("starts the quick status again, with no old error, when the status changes elsewhere", async () => {
+    const fetchSpy = await renderLoaded();
+    fetchSpy
+      .mockResolvedValueOnce(
+        jsonResponse(500, {
+          error: "Something went wrong",
+          requestId: "req-1",
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { ...application, status: "rejected" }),
+      );
+    chooseStatus("interviewing");
+    fireEvent.click(saveButton());
+    await screen.findByRole("alert");
+
+    await act(() =>
+      queryClient.invalidateQueries({ queryKey: ["application", "app-1"] }),
+    );
+
+    await waitFor(() => expect(statusSelect().value).toBe("rejected"));
+    expect(saveButton()).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // A note change reloads the application, with the same status and date.
   it("keeps a status chosen but not saved when a note is added", async () => {
     const fetchSpy = await renderLoaded();
     fetchSpy

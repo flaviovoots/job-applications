@@ -10,7 +10,7 @@ import Timeline from "../components/Timeline";
 import NotFoundPage from "./NotFoundPage";
 
 function Detail({ application }: { application: ApplicationDetail }) {
-  const { id, appliedDate } = application;
+  const { id } = application;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { hash } = useLocation();
@@ -44,10 +44,7 @@ function Detail({ application }: { application: ApplicationDetail }) {
         <p className="text-gray-700 wrap-anywhere">{application.role}</p>
       </div>
       <ApplicationFields application={application} />
-      <QuickStatus
-        key={`${application.status}|${appliedDate}`}
-        application={application}
-      />
+      <QuickStatus application={application} />
       {/* No outline: the section takes focus only to move to #notes, and a
           ring around all of it reads as an error. */}
       <section

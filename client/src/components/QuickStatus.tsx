@@ -15,21 +15,40 @@ import { todayLocal } from "../../../shared/dates.js";
 
 type StatusChange = Partial<Pick<ApplicationInput, "status" | "appliedDate">>;
 
+// What the two controls hold; "" is no date.
+type Choice = { status: Status; appliedDate: string };
+
+function differ(a: Choice, b: Choice): boolean {
+  return a.status !== b.status || a.appliedDate !== b.appliedDate;
+}
+
 const controlClass = "rounded border border-gray-300 px-2 py-1";
 
-// The detail page's status select and applied date, saved on their own. The
-// page keys it on the stored status and applied date, so a saved change
-// resets this state from the new data, and a note change (which also bumps
-// updatedAt) leaves a choice not yet saved alone.
+// The detail page's status select and applied date, saved on their own. A
+// change to the two stored values starts it again, and any other change, such
+// as a new note, leaves a choice not yet saved alone.
 export default function QuickStatus({
   application,
 }: {
   application: ApplicationDetail;
 }) {
-  const storedDate = application.appliedDate ?? "";
-  const [status, setStatus] = useState<Status>(application.status);
-  const [appliedDate, setAppliedDate] = useState(storedDate);
+  const stored: Choice = {
+    status: application.status,
+    appliedDate: application.appliedDate ?? "",
+  };
+  const [choice, setChoice] = useState(stored);
+  const [lastStored, setLastStored] = useState(stored);
+  // The choice last sent, until the stored values change.
+  const [sent, setSent] = useState<Choice | null>(null);
   const queryClient = useQueryClient();
+
+  if (differ(stored, lastStored)) {
+    setLastStored(stored);
+    setSent(null);
+    // A choice made while a save was out is newer than the save that just
+    // landed, so it stays, to be saved next.
+    if (sent === null || !differ(choice, sent)) setChoice(stored);
+  }
 
   // A failed save keeps the chosen values; the user saves again.
   const save = useMutation({
@@ -38,9 +57,11 @@ export default function QuickStatus({
         method: "PATCH",
         body: change,
       }),
+    // The save stays pending until the page shows it: a second one would
+    // compare its choice with the old values.
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
-      void queryClient.invalidateQueries({
+      return queryClient.invalidateQueries({
         queryKey: ["application", application.id],
       });
     },
@@ -48,25 +69,37 @@ export default function QuickStatus({
 
   // Only what differs from the stored values goes in the PATCH.
   const change: StatusChange = {};
-  if (status !== application.status) change.status = status;
-  if (appliedDate !== storedDate) change.appliedDate = appliedDate;
-  const changed = Object.keys(change).length > 0;
+  if (choice.status !== stored.status) change.status = choice.status;
+  if (choice.appliedDate !== stored.appliedDate) {
+    change.appliedDate = choice.appliedDate;
+  }
+  const changed = differ(choice, stored);
 
-  const fieldMessages =
-    save.error instanceof ApiError ? save.error.fields : undefined;
-  const otherError = save.error && !fieldMessages ? save.error.message : null;
+  // An error is about the choice sent, so it goes with it.
+  const error = sent && save.error;
+  const fieldMessages = error instanceof ApiError ? error.fields : undefined;
+  const otherError = error && !fieldMessages ? error.message : null;
 
   // The applied date rule, as in the create form.
   function onStatusChange(e: ChangeEvent<HTMLSelectElement>) {
-    const next = e.target.value as Status;
+    const status = e.target.value as Status;
     const today = todayLocal();
-    setStatus(next);
-    setAppliedDate((current) => nextAppliedDate(next, current, today));
+    setChoice((current) => ({
+      status,
+      appliedDate: nextAppliedDate(status, current.appliedDate, today),
+    }));
+  }
+
+  function onDateChange(e: ChangeEvent<HTMLInputElement>) {
+    const appliedDate = e.target.value;
+    setChoice((current) => ({ ...current, appliedDate }));
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (changed && !save.isPending) save.mutate(change);
+    if (!changed || save.isPending) return;
+    setSent(choice);
+    save.mutate(change);
   }
 
   // A field message is its control's description.
@@ -101,7 +134,7 @@ export default function QuickStatus({
         </label>
         <select
           id="quick-status"
-          value={status}
+          value={choice.status}
           onChange={onStatusChange}
           className={controlClass}
           {...describedBy("status", "quick-status")}
@@ -121,8 +154,8 @@ export default function QuickStatus({
         <input
           id="quick-applied-date"
           type="date"
-          value={appliedDate}
-          onChange={(e) => setAppliedDate(e.target.value)}
+          value={choice.appliedDate}
+          onChange={onDateChange}
           className={controlClass}
           {...describedBy("appliedDate", "quick-applied-date")}
         />
