@@ -3636,30 +3636,30 @@ running on the JavaScript it has loaded, as long as it isn't closed. 7.2 and
       out or clearing the app's storage loses changes not sent yet; and
       Android's backup is off.
 - [x] 8.3 Run `pnpm check`.
-- [ ] Commit point: README and mobile checklist.
-- [ ] 8.4 Push `dev` and check that CI passes.
+- [x] Commit point: README and mobile checklist.
+- [x] 8.4 Push `dev` and check that CI passes.
 
 ### Deploy
 
 The server part ships first, as in Stage M2. Stage M2's APK keeps working with
 it: it sends no operations.
 
-- [ ] 9.1 On `https://jobs.<domain>`, with the author's account, take an
+- [x] 9.1 On `https://jobs.<domain>`, with the author's account, take an
       export, as the design asks before a stage that changes server writes.
-- [ ] 9.2 Merge `dev` into `main` and push (this also brings Stage M2's
+- [x] 9.2 Merge `dev` into `main` and push (this also brings Stage M2's
       results). Check that CI passes on `main` and that `/healthz` shows
       `main`'s SHA with `"db":"up"`. No new environment variables.
-- [ ] 9.3 In Render's environment variables, add the second account to
+- [x] 9.3 In Render's environment variables, add the second account to
       `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
       answers `"db":"up"` with the same commit.
-- [ ] 9.4 On desktop, signed in to the web app with the second account, run
+- [x] 9.4 On desktop, signed in to the web app with the second account, run
       the web lines that go through the moved checks: S3.1, S3.2, S4a.2,
       S4a.3, S4a.4 and S4a.7. Leave at least three applications in place for
       the phone's run.
-- [ ] 9.5 On the phone, open Stage M2's "Jobs", sign in with the second
+- [x] 9.5 On the phone, open Stage M2's "Jobs", sign in with the second
       account and pull down: the list shows those applications, so the old
       APK works with the new server, and its database holds copies for 9.6.
-- [ ] 9.6 On `main`, in `mobile/`, run
+- [x] 9.6 On `main`, in `mobile/`, run
       `eas build --profile preview --platform android` (December's ninth
       build, or January's first). Install "Jobs" over Stage M2's, turn on
       airplane mode and open it: the same list, still signed in, so the
@@ -3667,22 +3667,22 @@ it: it sends no operations.
 
 ### Checklist run
 
-- [ ] 10.1 With `pnpm mobile:start` stopped, run M3.1 to M3.6 in order.
-- [ ] 10.2 On desktop, delete every application of the second account forever,
+- [x] 10.1 With `pnpm mobile:start` stopped, run M3.1 to M3.6 in order.
+- [x] 10.2 On desktop, delete every application of the second account forever,
       those in Trash too; on the phone, pull down: "No applications yet.".
       In Render's environment variables, remove the second account from
       `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
       `"db":"up"`, open "Jobs": the sign-in screen, with nothing waiting. In
       Atlas, `jobs_prod`'s `mobiledevices` holds no document with the second
       account's email, nor one with the author's from M3.6.
-- [ ] 10.3 Add the run to the mobile checklist's run log (M3.1 to M3.6, with
+- [x] 10.3 Add the run to the mobile checklist's run log (M3.1 to M3.6, with
       the preview APK's build id), and 9.4's lines to the web checklist's,
       with the browser's version and the commit.
-- [ ] 10.4 Add a decision log entry: the changes listed at the top of this
+- [x] 10.4 Add a decision log entry: the changes listed at the top of this
       stage, the deploy (9.2), the build ids (1.4's and 9.6's), 1.2's
       versions, the vendor facts checked (the keyboard at 1.1, the date
       dialog's time zone at 7.3, two connections writing at once at 7.7), the
       upgrade from version 1 (7.2, 9.6) and the run (9.4, 10.1, 10.2). Tick
       the steps.
-- [ ] Commit point: Mobile Stage M3 results (stays on `dev` until Stage M4's
+- [x] Commit point: Mobile Stage M3 results (stays on `dev` until Stage M4's
       merge).

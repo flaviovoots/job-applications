@@ -5,6 +5,141 @@ Decisions made after the
 on, the [mobile design](designs/mobile_app_design.md), newest first. Where an
 entry differs from its design, the entry wins.
 
+## 2026-12-30: Mobile Stage M3 results and changes to the mobile design
+
+Results of Mobile Stage M3's deploy, builds and checklist run, the vendor
+facts checked during the stage, and changes to the design made during it.
+
+### Deploy and builds
+
+- An export was taken on production before the deploy, as the design asks
+  before a stage that changes server writes.
+- `main` was fast-forwarded to `a2f68b4`, which brought Stage M2's results
+  and this stage's commits. CI passed on `dev` and `main`, and `/healthz`
+  showed `a2f68b4` with `"db":"up"`. No environment variable was added.
+- The server part shipped first. Stage M2's APK, which sends no operations,
+  signed in to the new server and listed the second account's applications.
+- Two EAS builds on `@flaviovoots/jobs`: the development build
+  `b00dc1e1-0e8d-4eff-a2d8-c856a6013d6a` from `e29925a` and the preview APK
+  `7ffd39c6-d803-426a-8327-cf38b4ce8bd0` from `a2f68b4`. Each took about 3
+  hours 25 minutes from start to finish, against 30 to 40 minutes in Stage
+  M2. December has used nine of the Free plan's 15 builds.
+
+### Versions
+
+- New on the phone: `@react-native-community/datetimepicker` 9.2.1, the
+  version Expo pins for SDK 58.
+- `expo install --check` and expo-doctor asked for four patch versions, taken
+  before the development build: `expo` 58.1.4, `expo-router` 58.1.1,
+  `react-native-worklets` 0.13.3 and `jest-expo` 58.0.17.
+- `pnpm-workspace.yaml` overrides `plist` and `parse5` with patched versions,
+  since the packages that bring them still ask for ones with advisories.
+
+### Vendor facts
+
+- **Keyboard:** the app draws under the system bars, and Android doesn't
+  shrink the window for the keyboard, so without a wrapper it hides the last
+  field. React Native's `KeyboardAvoidingView`, with `behavior="padding"` and
+  `keyboardVerticalOffset` set to the header's height, keeps the typed line
+  in view and lets the form scroll to its end.
+  `react-native-keyboard-controller` isn't needed.
+- **Date dialog:** Android's own dialog has a "Clear" button. With
+  `timeZoneName: "UTC"`, the day picked is the day stored.
+- **Two connections writing at once:** on `expo-sqlite`, status changes saved
+  while a sync ran all reached the server, in order, and none failed with
+  "database is locked".
+- **Android's backup:** `allowBackup: false` turns it off, but Android 12 and
+  later still allow a transfer from phone to phone, so `expo-secure-store`'s
+  backup option stays.
+
+### Acceptance checklist
+
+- The development build passed on a Pixel 9 Pro XL (Android 17) against
+  `jobs_dev`: the forms, conflicts, Sync problems, the question on sign-out
+  and changes sent after a 401.
+- The local database's upgrade from version 1 to 2 kept its data in both
+  apps. Each build was installed over Stage M2's and first opened with the
+  server out of reach: the same applications, still signed in.
+- S3.1, S3.2, S4a.2, S4a.3, S4a.4 and S4a.7, the web lines that go through
+  the moved checks, passed on production on desktop with the second account
+  before the preview APK was installed. Their three applications then served
+  the phone's run.
+- M3.1 to M3.6 passed in order in the preview APK on the same phone, with
+  `pnpm mobile:start` stopped.
+- The second account's applications were then deleted forever, and the phone's
+  list was empty after a pull. With the account off `ALLOWED_EMAILS` again,
+  "Jobs" opened on the sign-in screen (CUJ M8), and `jobs_prod`'s
+  `mobiledevices` held no document with that account's email. It held none
+  with the author's either, so Cancel in M3.6 had ended that sign-in.
+
+### Changes to the Stage M3 table
+
+- `shared/input.ts` is new: the checks of the server's `normalizeInput`, and
+  for the phone the length, URL and option checks that the Mongoose schema
+  makes. `parseDay` and `formatDay` moved from `server/src/lib/dates.ts` to
+  `shared/dates.ts`, and `shared/fields.ts` gained `FIELD_LABELS`.
+- The server also changed `repo.ts`, `routes.ts`, `devices.ts` and
+  `http/errors.ts`, and the operations' tests are in `server/test/apply.test.ts`.
+- The screens are in `mobile/src/app/` (Stage M0). `edits.ts` and
+  `problems.ts` in `mobile/src/store/`, and the form's parts in
+  `mobile/src/components/`, are new.
+- The web's quick status changed too (see "Quick status" below).
+
+### Other changes to the mobile design
+
+- **Field checks:** the phone refuses a bad field with the server's own
+  messages before queueing it. A server test compares the two for each rule,
+  so the phone's copy can't drift from the schema.
+- **Refused operations:** an operation the server doesn't know is `rejected`
+  with "Unsupported change", since a 400 would block the queue behind it for
+  good. Only a broken list of operations gets a 400.
+- **Refused results are kept:** `mobiledevices` gains `refused`, the results
+  of refused operations, until the phone's next request shows that it has
+  them. In the design, an answer lost on the way would come back as
+  `duplicate`, and the refused text would never reach Sync problems.
+- **One sync per phone at a time on the server:** a request the phone gave up
+  on can still arrive with its retry when Render wakes, and the two would
+  record conflicts with each other. The wait is in the server's memory, which
+  holds while Render runs one instance.
+- **Status times:** when the phone's clock is behind the newest entry it
+  shows, a status change is stamped just after that entry, so it always
+  shows.
+- **Local schema:** `sync_problems` gains `application` (company and role),
+  since the phone has dropped its copy by the time the screen shows it.
+- **Order in a sync:** the results are handled before copies missing from
+  `ids` are deleted, so an application deleted forever elsewhere goes in the
+  same sync as its refused edit.
+- **Batches:** a sync also goes on with changes queued while its request was
+  out, and sends only with the token of the account the queue belongs to.
+- **Trigger after a change:** the 2-second sync runs only while the app is in
+  the foreground. A change made just before leaving the app goes out when it
+  opens again.
+- **Android's backup** is off. A database restored from it would bring back a
+  queue already sent, under a new device id that the server has no sequence
+  number for.
+- **Sync bar:** it counts operations, so a new application set to Applied is
+  "3 changes waiting" (the application, its status and its applied date), not
+  the 2 of CUJ M2 and the design's M3.1. "Sync problems (1)" sits at the
+  bar's right end beside the count, so neither hides the other.
+- **Erasing unsent changes:** signing out, or in with another account, asks
+  when changes wait or Sync problems holds any, and not for the copies alone,
+  which the server has too. "Sign out" doesn't ask when the phone's database
+  can't be read, since that would leave no way to sign out.
+- **Form:** status and work mode are rows of choices made from React Native's
+  own parts. "Check the fields" also shows beside Save, since a field's
+  message can be off the screen. Suggestions wait for Stage M6, as planned.
+- **Detail page:** the quick status, Edit and Move to Trash sit between the
+  fields and the timeline. Move to Trash asks nothing, as on the web, and a
+  restore is done there until Stage M5.
+- **Quick status:** a status chosen while the save before it was still being
+  written was dropped when that save landed, on the phone and on the web. It
+  no longer resets through a `key` on the page: it keeps a choice made during
+  its own save, and still starts again when the stored values change from
+  elsewhere. On the web, Save also stays disabled until the page shows the
+  save before, since the PATCH and the reload are two requests.
+- **Checklist:** it gains M3.6 for CUJ M7. Deleting the phone's device
+  document in Atlas ends its access, which needs no deploy.
+
 ## 2026-12-17: Mobile Stage M2 results and changes to the mobile design
 
 Results of Mobile Stage M2's deploy, builds and checklist run, the vendor
