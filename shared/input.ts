@@ -1,5 +1,5 @@
-// The application fields' checks, shared by the server's routes and the
-// Android app, which checks each field before queueing it.
+// The checks of the application fields and of a note's text, shared by the
+// server's routes and the Android app, which checks each before queueing it.
 import { cleanBullets } from "./bullets.js";
 import { parseDay } from "./dates.js";
 import {
@@ -121,4 +121,21 @@ function schemaError(field: string, value: string): string | undefined {
     return MESSAGES.badOption;
   }
   return undefined;
+}
+
+export type CheckedNote =
+  { ok: true; text: string } | { ok: false; error: string };
+
+// A note's trimmed text, or the message that refuses it; the limit counts the
+// trimmed text.
+export function checkNote(raw: unknown): CheckedNote {
+  if (raw !== undefined && raw !== null && typeof raw !== "string") {
+    return { ok: false, error: MESSAGES.notText };
+  }
+  const text = raw?.trim() ?? "";
+  if (text === "") return { ok: false, error: MESSAGES.required };
+  if (text.length > LIMITS.note) {
+    return { ok: false, error: MESSAGES.tooLong(LIMITS.note) };
+  }
+  return { ok: true, text };
 }

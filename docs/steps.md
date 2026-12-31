@@ -3733,13 +3733,13 @@ once they pass (7.3).
 
 Each step: write the test, watch it fail, then make it pass.
 
-- [ ] 1.1 `shared/input.test.ts`, then `input.ts`. `checkNote(raw)` gives the
+- [x] 1.1 `shared/input.test.ts`, then `input.ts`. `checkNote(raw)` gives the
       trimmed text or its message: "Required" (missing, null, or empty after
       trimming), "Must be text", or "At most 2,000 characters" (counted after
       trimming). `readNoteBody` in `server/src/applications/notesRoutes.ts`
       calls it, and keeps its own checks of the body's shape and of other
       keys. `server/test/notes.test.ts` passes unchanged.
-- [ ] 1.2 `shared/sync.test.ts`, then `sync.ts`. `Op` gains `noteAdd`
+- [x] 1.2 `shared/sync.test.ts`, then `sync.ts`. `Op` gains `noteAdd`
       (`noteId`, `body`), `noteEdit` (`noteId`, with `from` and `to` as text)
       and `noteDelete` (`noteId`). In `applyOp`, `noteAdd` puts the note in
       the list, kept newest first, below any with the same time, with
@@ -3749,12 +3749,12 @@ Each step: write the test, watch it fail, then make it pass.
       `noteDelete` drops the note. The tests that run every type (null stays
       null, twice gives the same as once, the application given isn't
       changed) gain the three.
-- [ ] 1.3 `mobile/src/__tests__/sync-problems.test.tsx`, then `describeOp` in
+- [x] 1.3 `mobile/src/__tests__/sync-problems.test.tsx`, then `describeOp` in
       `src/app/sync-problems.tsx`, which doesn't compile without the new
       types: "Add note" and "Edit note" with the text that was typed, and
       "Delete note".
-- [ ] 1.4 Run `pnpm check:all`.
-- [ ] Commit point: note operation types and shared note check.
+- [x] 1.4 Run `pnpm check:all`.
+- [x] Commit point: note operation types and shared note check.
 
 ### Server
 

@@ -112,6 +112,12 @@ function describeOp(op: Op): Tried {
       return { tried: "Move to Trash", values: [] };
     case "dismissConflict":
       return { tried: "Dismiss a notice", values: [] };
+    case "noteAdd":
+      return { tried: "Add note", values: [{ label: null, text: op.body }] };
+    case "noteEdit":
+      return { tried: "Edit note", values: [{ label: null, text: op.to }] };
+    case "noteDelete":
+      return { tried: "Delete note", values: [] };
   }
 }
 

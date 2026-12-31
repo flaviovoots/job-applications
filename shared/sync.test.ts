@@ -35,6 +35,20 @@ const dismiss = {
   type: "dismissConflict",
   conflictId: "c-1",
 } satisfies Op;
+const noteAdd = {
+  ...base,
+  type: "noteAdd",
+  noteId: "n-9",
+  body: "Called",
+} satisfies Op;
+const noteEdit = {
+  ...base,
+  type: "noteEdit",
+  noteId: "n-1",
+  from: "First",
+  to: "First, edited",
+} satisfies Op;
+const noteDelete = { ...base, type: "noteDelete", noteId: "n-1" } satisfies Op;
 
 // History entries at these times, oldest first.
 const T1 = "2026-11-01T12:00:00.000Z";
@@ -61,6 +75,9 @@ const conflict = (id: string) => ({
   other: "Porto",
   at: T2,
 });
+
+const first = { id: "n-1", body: "First", createdAt: T1 };
+const second = { id: "n-2", body: "Second", createdAt: T3 };
 
 describe("applyOp", () => {
   it("create on nothing makes the application, at occurredAt", () => {
@@ -150,23 +167,87 @@ describe("applyOp", () => {
     });
   });
 
-  it.each<Op>([set, status, trash, dismiss])(
+  it.each([
+    ["after the newest, first", AT, ["n-9", "n-2", "n-1"]],
+    ["between two, in time order", T2, ["n-2", "n-9", "n-1"]],
+    ["at the same time as one, below it", T3, ["n-2", "n-9", "n-1"]],
+    [
+      "before the oldest, last",
+      "2026-10-01T12:00:00.000Z",
+      ["n-2", "n-1", "n-9"],
+    ],
+  ])("noteAdd puts a note made %s", (_name, occurredAt, order) => {
+    const app = buildApplication({ notes: [second, first] });
+    const notes = applyOp(app, { ...noteAdd, occurredAt })?.notes;
+    expect(notes?.map((note) => note.id)).toEqual(order);
+    // No editedAt.
+    expect(notes?.find((note) => note.id === "n-9")).toStrictEqual({
+      id: "n-9",
+      body: "Called",
+      createdAt: occurredAt,
+    });
+  });
+
+  it("noteAdd changes nothing when the note is already there", () => {
+    const app = buildApplication({ notes: [first] });
+    expect(applyOp(app, { ...noteAdd, noteId: "n-1" })).toEqual(app);
+  });
+
+  it("noteEdit writes the text and editedAt, and leaves the note in place", () => {
+    const app = buildApplication({ notes: [second, first] });
+    expect(applyOp(app, noteEdit)).toEqual({
+      ...app,
+      notes: [second, { ...first, body: "First, edited", editedAt: AT }],
+    });
+  });
+
+  it("noteEdit writes even when from isn't the text shown, with no conflict", () => {
+    const app = buildApplication({ notes: [{ ...first, body: "Other" }] });
+    expect(applyOp(app, noteEdit)).toEqual({
+      ...app,
+      notes: [{ ...first, body: "First, edited", editedAt: AT }],
+    });
+  });
+
+  it.each([
+    ["the text is already there", [{ ...first, body: "First, edited" }]],
+    ["there is no such note", [second]],
+  ])("noteEdit changes nothing when %s", (_name, notes) => {
+    const app = buildApplication({ notes });
+    expect(applyOp(app, noteEdit)).toEqual(app);
+  });
+
+  it("noteDelete drops that note and keeps the others", () => {
+    const app = buildApplication({ notes: [second, first] });
+    expect(applyOp(app, noteDelete)).toEqual({ ...app, notes: [second] });
+  });
+
+  it.each<Op>([set, status, trash, dismiss, noteAdd, noteEdit, noteDelete])(
     "$type on nothing gives null",
     (op) => {
       expect(applyOp(null, op)).toBeNull();
     },
   );
 
-  const app = buildApplication({ conflicts: [conflict("c-1")] });
+  const app = buildApplication({
+    notes: [second, first],
+    conflicts: [conflict("c-1")],
+  });
 
-  it.each<Op>([create, set, status, trash, dismiss])(
-    "$type never changes the application it's given",
-    (op) => {
-      const before = structuredClone(app);
-      applyOp(app, op);
-      expect(app).toEqual(before);
-    },
-  );
+  it.each<Op>([
+    create,
+    set,
+    status,
+    trash,
+    dismiss,
+    noteAdd,
+    noteEdit,
+    noteDelete,
+  ])("$type never changes the application it's given", (op) => {
+    const before = structuredClone(app);
+    applyOp(app, op);
+    expect(app).toEqual(before);
+  });
 
   it.each<[string, typeof app | null, Op]>([
     ["create on nothing", null, create],
@@ -175,6 +256,9 @@ describe("applyOp", () => {
     ["status", app, status],
     ["trash", app, trash],
     ["dismissConflict", app, dismiss],
+    ["noteAdd", app, noteAdd],
+    ["noteEdit", app, noteEdit],
+    ["noteDelete", app, noteDelete],
   ])("%s applied twice gives the same as once", (_name, start, op) => {
     const once = applyOp(start, op);
     expect(applyOp(once, op)).toEqual(once);

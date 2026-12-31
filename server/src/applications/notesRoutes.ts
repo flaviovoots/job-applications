@@ -1,13 +1,13 @@
 import { type Request, Router } from "express";
-import { LIMITS, MESSAGES } from "../../../shared/fields.js";
+import { MESSAGES } from "../../../shared/fields.js";
+import { checkNote } from "../../../shared/input.js";
 import { HttpError } from "../http/errors.js";
 import * as repo from "./repo.js";
 
 type NotesRequest = Request<{ id: string }>;
 type NoteRequest = Request<{ id: string; noteId: string }>;
 
-// The trimmed body of { body }, checked with normalizeInput's messages; the
-// limit counts the trimmed text.
+// The trimmed body of { body }, with no other key.
 function readNoteBody(body: unknown): string {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new HttpError(400, "Invalid request body");
@@ -17,20 +17,13 @@ function readNoteBody(body: unknown): string {
   for (const key of Object.keys(body)) {
     if (key !== "body") fields[key] = MESSAGES.notAllowed;
   }
-  const raw: unknown = (body as { body?: unknown }).body;
-  const text = typeof raw === "string" ? raw.trim() : "";
-  if (raw !== undefined && raw !== null && typeof raw !== "string") {
-    fields.body = MESSAGES.notText;
-  } else if (text === "") {
-    fields.body = MESSAGES.required;
-  } else if (text.length > LIMITS.note) {
-    fields.body = MESSAGES.tooLong(LIMITS.note);
-  }
+  const note = checkNote((body as { body?: unknown }).body);
+  if (!note.ok) fields.body = note.error;
 
-  if (Object.keys(fields).length > 0) {
+  if (!note.ok || Object.keys(fields).length > 0) {
     throw new HttpError(400, MESSAGES.checkFields, fields);
   }
-  return text;
+  return note.text;
 }
 
 // Mounted on /api/applications/:id/notes after requireAuth, so req.user is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIMITS, MESSAGES } from "./fields.js";
-import { checkFields, normalizeFields } from "./input.js";
+import { checkFields, checkNote, normalizeFields } from "./input.js";
 
 // 23:30 in New York on 2026-11-14 is already 2026-11-15 in UTC.
 const now = new Date("2026-11-14T23:30:00-05:00");
@@ -115,5 +115,30 @@ describe("checkFields", () => {
       values: { workMode: null },
       errors: { company: MESSAGES.required },
     });
+  });
+});
+
+describe("checkNote", () => {
+  it("gives the trimmed text, with its line breaks", () => {
+    expect(checkNote("  Called\nthe recruiter \n")).toEqual({
+      ok: true,
+      text: "Called\nthe recruiter",
+    });
+  });
+
+  it.each([
+    ["a missing text", undefined, "Required"],
+    ["null", null, "Required"],
+    ["an empty text", "", "Required"],
+    ["only spaces", " \n ", "Required"],
+    ["a number", 5, "Must be text"],
+    ["2,001 characters", "x".repeat(2001), "At most 2,000 characters"],
+  ])("refuses %s", (_name, raw, error) => {
+    expect(checkNote(raw)).toEqual({ ok: false, error });
+  });
+
+  it("counts 2,000 characters after trimming", () => {
+    const text = "x".repeat(2000);
+    expect(checkNote(` ${text} `)).toEqual({ ok: true, text });
   });
 });

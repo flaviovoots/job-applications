@@ -140,6 +140,17 @@ it.each<[string, Change, string[]]>([
   ],
   ["Move to Trash", { type: "trash" }, []],
   ["Dismiss a notice", { type: "dismissConflict", conflictId: "c-1" }, []],
+  [
+    "Add note",
+    { type: "noteAdd", noteId: "n-1", body: "Called\nthe recruiter" },
+    ["Called\nthe recruiter"],
+  ],
+  [
+    "Edit note",
+    { type: "noteEdit", noteId: "n-1", from: "Called", to: "Called twice" },
+    ["Called twice"],
+  ],
+  ["Delete note", { type: "noteDelete", noteId: "n-1" }, []],
 ])("names what was tried: %s", async (tried, change, values) => {
   await store(change);
 

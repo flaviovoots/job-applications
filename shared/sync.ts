@@ -1,6 +1,6 @@
 // POST /api/sync, the Android app's one request: it pushes the phone's queued
 // operations and pulls what changed since its last sync.
-import type { ApplicationDetail, ApplicationInput } from "./api.js";
+import type { ApplicationDetail, ApplicationInput, Note } from "./api.js";
 import type { Status, WritableField } from "./fields.js";
 
 // An application as the phone stores it, active or trashed. A trashed one
@@ -20,7 +20,9 @@ interface OpBase {
 }
 
 // One change made on the phone. set writes one field, with the value the
-// phone showed before (from) and the new one (to), a date as YYYY-MM-DD.
+// phone showed before (from) and the new one (to), a date as YYYY-MM-DD;
+// noteEdit does the same for a note's text. noteAdd's noteId is made on the
+// phone.
 export type Op = OpBase &
   (
     | { type: "create"; fields: ApplicationInput }
@@ -33,6 +35,9 @@ export type Op = OpBase &
     | { type: "status"; to: Status }
     | { type: "trash" }
     | { type: "dismissConflict"; conflictId: string }
+    | { type: "noteAdd"; noteId: string; body: string }
+    | { type: "noteEdit"; noteId: string; from: string; to: string }
+    | { type: "noteDelete"; noteId: string }
   );
 
 export interface SyncRequest {
@@ -101,6 +106,26 @@ export function applyOp(
         ...app,
         conflicts: app.conflicts.filter((c) => c.id !== op.conflictId),
       };
+    case "noteAdd":
+      return addNote(app, {
+        id: op.noteId,
+        body: op.body,
+        createdAt: op.occurredAt,
+      });
+    case "noteEdit":
+      return {
+        ...app,
+        notes: app.notes.map((note) =>
+          note.id === op.noteId && note.body !== op.to
+            ? { ...note, body: op.to, editedAt: op.occurredAt }
+            : note,
+        ),
+      };
+    case "noteDelete":
+      return {
+        ...app,
+        notes: app.notes.filter((note) => note.id !== op.noteId),
+      };
   }
 }
 
@@ -141,4 +166,16 @@ function addStatus(
       ...history.slice(i),
     ],
   };
+}
+
+// Newest first, below any note at the same time, as the server lists them.
+function addNote(app: SyncApplication, note: Note): SyncApplication {
+  const { notes } = app;
+  if (notes.some(({ id }) => id === note.id)) return app;
+  const time = new Date(note.createdAt).getTime();
+  const older = notes.findIndex(
+    ({ createdAt }) => new Date(createdAt).getTime() < time,
+  );
+  const i = older === -1 ? notes.length : older;
+  return { ...app, notes: [...notes.slice(0, i), note, ...notes.slice(i)] };
 }
