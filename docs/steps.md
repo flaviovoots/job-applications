@@ -3686,3 +3686,277 @@ it: it sends no operations.
       the steps.
 - [x] Commit point: Mobile Stage M3 results (stays on `dev` until Stage M4's
       merge).
+
+## Mobile Stage M4: notes
+
+Goal: the Android app adds, edits and deletes an application's notes, online
+or not; each change shows at once, newest note first and "edited" on an edited
+one, waits in the queue, and reaches the server through `POST /api/sync`; a
+note edited on both sides shows a notice with the other text, and an edit to
+a note deleted elsewhere goes to "Sync problems" with the text that was typed;
+the server part runs on `https://jobs.<domain>` with CI passing, and the web's
+note lines pass on desktop; then, on production with the second account, M4.1
+to M4.3 pass in the preview APK on the author's phone, installed over Stage
+M3's.
+Target: 2027-01-24.
+
+Decided during the stage (recorded in the decision log at 8.4):
+nothing native is added, so Stage M3's development build runs this stage's
+JavaScript and only the preview APK is built (7.3); a note is typed on a
+screen of its own, opened from the detail page, not inside that page as on the
+web: a sync that removes the note or the application would take the text being
+typed with it, and the forms already keep theirs, with the keyboard handling
+Stage M3 found (4.1); the check of a note's text moves from the note routes to
+`shared/input.ts`, so the phone refuses a bad one with the same messages
+before queueing it (1.1); a new note is saved through the document, since
+Mongoose writes its own time over the `createdAt` of a note added with `$push`
+in an update, with `timestamps: false` too (checked on 9.13.4), and the
+phone's time would be lost (2.1); an edit's `editedAt` is the phone's time,
+kept between the note's `createdAt` and now (2.2); a new note is stamped just
+after the newest one shown when the phone's clock is behind it, as a status
+change is, so it always shows first (3.1); `notFound` for an edit means either
+that the note is gone or that the application is, and the phone tells them
+apart by the answer's `ids`, with no change to the server's answer (3.2); a
+conflict shows inside its note, so one whose note was deleted stays in the
+document and shows nowhere (4.3); the deploy runs S4b.1 to S4b.3, the web
+lines that go through the moved check, on desktop with the second account, and
+their application serves the phone's run (7.4); the preview APK is built while
+those lines run, since a build can take over three hours, and installed only
+once they pass (7.3).
+
+### Start
+
+- [x] 0.1 Write these steps.
+- [x] Commit point: Mobile Stage M4 steps.
+
+### Operations and note check in shared/
+
+Each step: write the test, watch it fail, then make it pass.
+
+- [ ] 1.1 `shared/input.test.ts`, then `input.ts`. `checkNote(raw)` gives the
+      trimmed text or its message: "Required" (missing, null, or empty after
+      trimming), "Must be text", or "At most 2,000 characters" (counted after
+      trimming). `readNoteBody` in `server/src/applications/notesRoutes.ts`
+      calls it, and keeps its own checks of the body's shape and of other
+      keys. `server/test/notes.test.ts` passes unchanged.
+- [ ] 1.2 `shared/sync.test.ts`, then `sync.ts`. `Op` gains `noteAdd`
+      (`noteId`, `body`), `noteEdit` (`noteId`, with `from` and `to` as text)
+      and `noteDelete` (`noteId`). In `applyOp`, `noteAdd` puts the note in
+      the list, kept newest first, below any with the same time, with
+      `createdAt` from `occurredAt`; a `noteId` already there changes nothing.
+      `noteEdit` writes the text and sets `editedAt` to `occurredAt`; with
+      that text there already, or no such note, it changes nothing.
+      `noteDelete` drops the note. The tests that run every type (null stays
+      null, twice gives the same as once, the application given isn't
+      changed) gain the three.
+- [ ] 1.3 `mobile/src/__tests__/sync-problems.test.tsx`, then `describeOp` in
+      `src/app/sync-problems.tsx`, which doesn't compile without the new
+      types: "Add note" and "Edit note" with the text that was typed, and
+      "Delete note".
+- [ ] 1.4 Run `pnpm check:all`.
+- [ ] Commit point: note operation types and shared note check.
+
+### Server
+
+Each step: write the test, watch it fail, then make it pass. The operations
+apply to active and trashed applications alike, so they don't use the note
+routes' functions in `repo.ts`, which filter with `active()`.
+
+- [ ] 2.1 `server/test/apply.test.ts`, then `noteAdd` in
+      `server/src/sync/apply.ts` and `repo.ts`. The body goes through
+      `checkNote`: a bad one gives `rejected` with "Check the fields" and
+      `fields.body`. `createdAt` is the operation's time, kept between the
+      application's `createdAt` and `now`. A `noteId` the application already
+      holds, deleted or not, gives `duplicate`, so a note sent twice doesn't
+      come back after the web deleted it; one that isn't 24 lowercase hex
+      digits gives "Unsupported change"; a missing application gives
+      `notFound`. The note is pushed on the document that was read, then
+      saved: Mongoose sends that as one `$push`, so a note or a field the web
+      changed in between stays, and it keeps the `createdAt` given. Cases for
+      both, and for `updatedAt`, which must move: otherwise the answer leaves
+      the application out, and the note vanishes from the phone that sent it.
+      An application deleted forever between the read and the save gives
+      `notFound`, not a 500.
+- [ ] 2.2 `apply.test.ts`, then `noteEdit`. The stored text equal to `to`:
+      `duplicate`, with `updatedAt` unchanged. Equal to `from`: `applied`.
+      Anything else: `to` is stored, `{ field: "note", noteId, kept: to,
+      other: stored, at: now }` goes in `conflicts`, and the outcome is
+      `conflict`. `editedAt` is the operation's time, kept between the note's
+      `createdAt` and `now`. `to` is checked as in 2.1. A deleted, missing or
+      malformed note gives `notFound`, and its text stays as it was. The
+      update is filtered on the text that was read and on the note not being
+      deleted, and reads again if either changed: two phones editing one note
+      at once from the same text end with one text stored and the other in
+      `conflicts`.
+- [ ] 2.3 `apply.test.ts` and `sync.test.ts`, then `noteDelete`: `deletedAt`
+      on the note, at the operation's time, in the same bounds as 2.2, with
+      its text kept. A note already deleted, missing or malformed:
+      `duplicate`; a missing application: `notFound`. The tests that cover
+      every type gain the three: what's stored equals `applyOp` on the detail
+      before, Bob's on Alice's application gives what a missing id gives, and
+      a run repeated after a crash changes nothing.
+- [ ] 2.4 Run `pnpm check:all`.
+- [ ] Commit point: note operations on the server.
+
+### Edits and sync on the phone
+
+Each step: write the test, watch it fail, then make it pass. The queue, the
+visible state and the batches take any operation, so they don't change.
+
+- [ ] 3.1 `mobile/src/store/edits.test.ts`, then `edits.ts`.
+      `addNote(app, text, now)` gives one `noteAdd` with a new id, or
+      `checkNote`'s message, stamped with the phone's time, or a millisecond
+      after the newest note shown, if that is later.
+      `editNote(app, note, text, now)` gives one `noteEdit` whose `from` is
+      the text the form opened with, and nothing when the checked text is the
+      same. `deleteNote(app, note, now)` gives one `noteDelete`.
+      `takeOtherValue` and `dismissNotice` also take a conflict on a note:
+      "Use that text" gives a `noteEdit`, from the text shown to the other,
+      and a `dismissConflict`.
+- [ ] 3.2 `mobile/src/sync/engine.test.ts`, then `engine.ts`. A `noteEdit`
+      that gets `notFound` while its application is in the answer's `ids`
+      goes to Sync problems with "The note was deleted on another device.";
+      with the application gone too, the reason stays "It was deleted forever
+      on another device.".
+- [ ] 3.3 Run `pnpm check:all`.
+- [ ] Commit point: note edits and their sync problems.
+
+### Screens
+
+Each step: write the test, watch it fail, then make it pass. After adding the
+route file, run `pnpm mobile:start` until Metro is ready and stop it, as in
+Stage M3.
+
+- [ ] 4.1 `mobile/src/__tests__/note.test.tsx` and `layout.test.tsx`, then
+      `src/app/applications/[id]/note.tsx` and `_layout.tsx`: one screen,
+      behind the signed-in guard, titled "New note", or "Edit note" when it's
+      opened with a `noteId`. It has one multiline field, focused when the
+      screen opens, its `CharCounter`, and Save. The sync bar, the keyboard
+      handling and the scrolling around `ApplicationForm`'s fields move to
+      `components/FormScreen.tsx`, and both forms use it. Save queues 3.1's
+      operation and goes back to the detail page; a message shows under the
+      field, with the text kept and nothing queued; if the queue can't be
+      written, "Couldn't save on this phone. Try again.". An unchanged text
+      goes back with nothing queued. A sync that changes or removes the note
+      or the application leaves the open form as it is, and Save still queues
+      the text, so a refused one reaches Sync problems. Opened for an
+      application or a note the phone doesn't have: "Application not found."
+      or "Note not found.".
+- [ ] 4.2 `detail.test.tsx`, then `components/Notes.tsx`, which takes the
+      notes over from the detail screen: "Add note" under the heading, and
+      "Edit" and "Delete" on each note. Delete asks in an `Alert`, with the
+      web's words: "Delete this note? It disappears from the app."; Cancel, or
+      closing the question, queues nothing. The question's promise comes out
+      of `auth/confirmErase.ts` into `src/confirm.ts`, for both;
+      `confirmErase.test.ts` passes unchanged. A delete that can't be queued
+      says so by the note, which stays.
+- [ ] 4.3 `detail.test.tsx`, then `ConflictNotice.tsx` and `Notes.tsx`: a
+      conflict on a note shows inside that note, above its text: "This note
+      was also changed elsewhere to:", the other text, selectable, then "Use
+      that text" and "Dismiss". One whose note isn't shown doesn't show. The
+      detail screen's comment about Stage M4 goes.
+- [ ] 4.4 Run `pnpm check:all`.
+- [ ] Commit point: notes on the phone.
+- [ ] 4.5 Push `dev` and check that CI passes.
+
+### On the phone
+
+In "Jobs (dev)", Stage M3's development build, against `jobs_dev`, with
+`pnpm mobile:start` running. As in Stage M3, a step that closes the app stops
+`pnpm dev:server` instead of using airplane mode.
+
+- [ ] 5.1 With `pnpm dev:server` stopped, open an application and tap "Add
+      note": the keyboard opens by itself. Type ten lines: the line being
+      typed stays above the keyboard, and Save can be reached. Save: the note
+      shows first, with its line breaks and the phone's time, under "1 change
+      waiting · offline". Tap Save on an empty note ("Required"), then go
+      back.
+- [ ] 5.2 Add a second note: it shows above the first. Edit the first
+      ("edited"). Open Edit again and save with no change: the count stays at
+      3. Tap Delete on the second and Cancel (it stays), then Delete and
+      confirm: "4 changes waiting · offline". Close the app and open it:
+      nothing is lost. After a few minutes, start `pnpm dev:server` and pull
+      down: "All changes synced", and the web app on `localhost` shows the
+      same notes, with the time each was written, not the time of the sync.
+- [ ] 5.3 In airplane mode, edit a note on the phone and the same note on the
+      web, to different texts. Back online, both show the phone's text, and
+      the phone the notice inside the note. Tap "Use that text": after the
+      sync, the web shows its own text again. Make another conflict the same
+      way and tap "Dismiss": the phone's text stays.
+- [ ] 5.4 In airplane mode, edit a note on the phone, and delete it on the
+      web. Back online, the note is gone, and "Sync problems (1)" shows "Edit
+      note", "The note was deleted on another device." and the text. Dismiss
+      it.
+- [ ] 5.5 Online, open Edit on another note and type, without saving. Delete
+      that note on the web, then leave the app and come back, which syncs:
+      the form still holds the text. Save: "Sync problems (1)" shows it after
+      the sync. Dismiss it.
+
+### Docs and checklist
+
+- [ ] 6.1 In `docs/mobile-acceptance-checklist.md`, add M4.1 to M4.3, each
+      starting where the line before leaves the app, with "Jobs" signed in
+      with the second account, which holds an application with a note. Each
+      turns on airplane mode, makes its change and turns it off. M4.1 adds two
+      notes, edits the first, deletes the second (Cancel, then confirm), and
+      closes and opens "Jobs" ("4 changes waiting · offline"; newest first,
+      "edited", nothing lost; back online, desktop shows the same). M4.2 edits
+      one note on desktop and on the phone (the phone's text on both, the
+      notice, then "Use that text" puts the desktop's on both). M4.3 edits a
+      note deleted on desktop (gone; "Sync problems (1)" shows the text;
+      Dismiss).
+- [ ] 6.2 Type the README's mobile additions, under "Local data": a notice can
+      also be about a note's text, and shows inside that note; and an edit to
+      a note deleted elsewhere goes to "Sync problems".
+- [ ] 6.3 Run `pnpm check:all`.
+- [ ] Commit point: README and mobile checklist.
+- [ ] 6.4 Push `dev` and check that CI passes.
+
+### Deploy
+
+The server part ships first, as in Stage M3: an older server answers a note
+operation with "Unsupported change", which would send the note to Sync
+problems.
+
+- [ ] 7.1 On `https://jobs.<domain>`, with the author's account, take an
+      export, as the design asks before a stage that changes server writes.
+- [ ] 7.2 Merge `dev` into `main` and push (this also brings Stage M3's
+      results). Check that CI passes on `main` and that `/healthz` shows
+      `main`'s SHA with `"db":"up"`. No new environment variables.
+- [ ] 7.3 On `main`, in `mobile/`, run
+      `eas build --profile preview --platform android` (January's first
+      build), and note its id for 8.3. Go on while it runs.
+- [ ] 7.4 In Render's environment variables, add the second account to
+      `ALLOWED_EMAILS` and choose "Save and deploy". Wait until `/healthz`
+      answers `"db":"up"` with the same commit. On desktop, signed in to the
+      web app with the second account, add an application with a company that
+      says "Test", run S4b.1 to S4b.3 on it, and leave it in place with its
+      last note for the phone's run.
+- [ ] 7.5 On the phone, open Stage M3's "Jobs", sign in with the second
+      account and pull down: the application shows with its note. Change its
+      status: desktop shows it after the sync, so the old APK works with the
+      new server.
+- [ ] 7.6 Once S4b.1 to S4b.3 have passed, install 7.3's "Jobs" over Stage
+      M3's, turn on airplane mode and open it: the same application, still
+      signed in. Turn airplane mode off.
+
+### Checklist run
+
+- [ ] 8.1 With `pnpm mobile:start` stopped, run M4.1 to M4.3 in order.
+- [ ] 8.2 On desktop, delete every application of the second account forever,
+      those in Trash too; on the phone, pull down: "No applications yet.".
+      In Render's environment variables, remove the second account from
+      `ALLOWED_EMAILS` and choose "Save and deploy". When `/healthz` answers
+      `"db":"up"`, open "Jobs": the sign-in screen, with nothing waiting. In
+      Atlas, `jobs_prod`'s `mobiledevices` holds no document with the second
+      account's email.
+- [ ] 8.3 Add the run to the mobile checklist's run log (M4.1 to M4.3, with
+      the preview APK's build id), and 7.4's lines to the web checklist's,
+      with the browser's version and the commit.
+- [ ] 8.4 Add a decision log entry: the changes listed at the top of this
+      stage, the deploy (7.2), the build id and how long it took (7.3), the
+      vendor fact checked (Mongoose's time on a `$push`, 2.1), the runs on
+      the phone (5.1 to 5.5) and the checklist run (7.4, 8.1, 8.2). Tick the
+      steps.
+- [ ] Commit point: Mobile Stage M4 results (stays on `dev` until Stage M5's
+      merge).
